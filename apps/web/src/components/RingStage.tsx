@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { CardMeta, CardOrigin } from '@cardvault/shared/types'
 import { clamp } from '../lib/format'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
-import { IconCardBack, IconPlus } from './icons'
+import { IconCardBack, IconFilter, IconPlus } from './icons'
 
 type Mode = 'idle' | 'dragging' | 'inertia' | 'snapping'
 type Axis = 'undecided' | 'horizontal' | 'pull' | 'vertical'
@@ -39,6 +39,11 @@ interface FanLayout {
 
 const DEG_PER_PX = 0.3
 const FALLBACK_LAYOUT: FanLayout = { step: 12, radius: 280, pivotY: 0, slotCount: 5 }
+/** 其他卡片坠落的 CSS 动画时长与进入端详前的等待时间（覆盖最长错峰延迟） */
+const FALL_DURATION_MS = 550
+const FALL_DELAY_STEP_MS = 20
+const FALL_MAX_DELAY_STEPS = 4
+const FALL_WAIT_MS = FALL_DURATION_MS + FALL_DELAY_STEP_MS * FALL_MAX_DELAY_STEPS + 80
 
 function smoothstep(from: number, to: number, value: number): number {
   const t = clamp((value - from) / Math.max(0.0001, to - from), 0, 1)
@@ -50,6 +55,8 @@ interface RingStageProps {
   cards: CardMeta[]
   resetKey: number
   isExamining: boolean
+  filterActive?: boolean
+  onClearFilter?: () => void
   onExamine: (card: CardMeta, origin?: CardOrigin) => void
   onOpenUpload: () => void
 }
@@ -59,6 +66,8 @@ export function RingStage({
   cards,
   resetKey,
   isExamining,
+  filterActive = false,
+  onClearFilter,
   onExamine,
   onOpenUpload,
 }: RingStageProps) {
@@ -69,6 +78,9 @@ export function RingStage({
   const progressTextRef = useRef<HTMLSpanElement>(null)
   const [layout, setLayout] = useState<FanLayout>(FALLBACK_LAYOUT)
   const [pull, setPull] = useState<PullState | null>(null)
+  const [dismissingIndex, setDismissingIndex] = useState<number | null>(null)
+  const dismissingRef = useRef(false)
+  const examineTimer = useRef<number | undefined>(undefined)
 
   const physics = useRef({
     angle: 0,
@@ -294,26 +306,47 @@ export function RingStage({
   }, [resetKey, cards.length, apply, ensureLoop])
 
   const openCard = useCallback((card: CardMeta, index: number) => {
+    if (dismissingRef.current) return
     const stage = stageRef.current
     const cardNode = stage?.querySelector<HTMLElement>(`[data-card-index="${index}"] .ring-card`)
     const box = cardNode?.getBoundingClientRect()
     const slot = cardNode?.closest<HTMLElement>('.ring-slot')
     const angle = Number(slot?.dataset.cardAngle ?? 0)
-    if (!box) {
-      onExamineRef.current(card)
-      return
+    const origin: CardOrigin | undefined = box
+      ? {
+          centerX: box.left + box.width / 2,
+          centerY: box.top + box.height / 2,
+          width: cardNode?.offsetWidth || box.width,
+          height: cardNode?.offsetHeight || box.height,
+          angle: Number.isFinite(angle) ? angle : 0,
+        }
+      : undefined
+
+    const p = physics.current
+    if (p.raf) cancelAnimationFrame(p.raf)
+    p.raf = 0
+    p.velocity = 0
+    p.mode = 'idle'
+    setPull(null)
+    dismissingRef.current = true
+    setDismissingIndex(index)
+    if (examineTimer.current) window.clearTimeout(examineTimer.current)
+    // 等其余卡片先坠落离场，动画结束后再进入端详
+    examineTimer.current = window.setTimeout(() => {
+      dismissingRef.current = false
+      setDismissingIndex(null)
+      onExamineRef.current(card, origin)
+    }, FALL_WAIT_MS)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (examineTimer.current) window.clearTimeout(examineTimer.current)
     }
-    onExamineRef.current(card, {
-      centerX: box.left + box.width / 2,
-      centerY: box.top + box.height / 2,
-      width: cardNode?.offsetWidth || box.width,
-      height: cardNode?.offsetHeight || box.height,
-      angle: Number.isFinite(angle) ? angle : 0,
-    })
   }, [])
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (examineRef.current) return
+    if (examineRef.current || dismissingRef.current) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     const target = event.target as HTMLElement
     // 圆环舞台铺满整屏，按钮/输入框的点击不能被舞台的指针捕获吞掉
@@ -470,7 +503,7 @@ export function RingStage({
     <>
       <div
         ref={stageRef}
-        className="ring-stage"
+        className={`ring-stage${dismissingIndex !== null ? ' is-dismissing' : ''}`}
         style={
           {
             '--pivot-y': `${layout.pivotY}px`,
@@ -488,39 +521,50 @@ export function RingStage({
         <div className="ring-track" aria-hidden="true" />
         <div className="ring-world" ref={worldRef}>
           <div className="ring-deck" ref={deckRef} data-angle="0" data-step={String(layout.step)}>
-            {cards.map((card, index) => (
-              <div
-                key={card.id}
-                data-card-index={index}
-                className="ring-slot"
-                style={{ '--arrival-index': index } as React.CSSProperties}
-                ref={(el) => {
-                  slotRefs.current[index] = el
-                }}
-              >
+            {cards.map((card, index) => {
+              const chosen = dismissingIndex === index
+              const distance =
+                dismissingIndex === null ? 0 : Math.min(Math.abs(index - dismissingIndex), 4)
+              return (
                 <div
-                  className="ring-card"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`端详 ${card.title}`}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      openCard(card, index)
-                    }
+                  key={card.id}
+                  data-card-index={index}
+                  className={`ring-slot${chosen ? ' is-chosen' : ''}`}
+                  style={
+                    {
+                      '--arrival-index': index,
+                      '--fall-delay': `${distance * FALL_DELAY_STEP_MS}ms`,
+                      '--fall-rotate': `${dismissingIndex === null ? 0 : (index - dismissingIndex) * 1.6}deg`,
+                    } as React.CSSProperties
+                  }
+                  ref={(el) => {
+                    slotRefs.current[index] = el
                   }}
                 >
-                  <div className="ring-face front">
-                    <img src={card.front.url} alt="" draggable={false} />
-                  </div>
-                  <div className="ring-face back" aria-hidden="true">
-                    <span className="card-back-seal">
-                      <IconCardBack />
-                    </span>
+                  <div
+                    className="ring-card"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`端详 ${card.title}`}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        openCard(card, index)
+                      }
+                    }}
+                  >
+                    <div className="ring-face front">
+                      <img src={card.front.url} alt="" draggable={false} />
+                    </div>
+                    <div className="ring-face back" aria-hidden="true">
+                      <span className="card-back-seal">
+                        <IconCardBack />
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 
@@ -531,33 +575,54 @@ export function RingStage({
               tint={0.84}
             >
               <div className="empty-icon" aria-hidden="true">
-                <svg
-                  width="30"
-                  height="30"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                >
-                  <rect x="3.5" y="3.5" width="17" height="17" rx="3" strokeDasharray="3 3" />
-                  <path d="M12 8v8M8 12h8" />
-                </svg>
+                {filterActive ? (
+                  <IconFilter size={28} />
+                ) : (
+                  <svg
+                    width="30"
+                    height="30"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  >
+                    <rect x="3.5" y="3.5" width="17" height="17" rx="3" strokeDasharray="3 3" />
+                    <path d="M12 8v8M8 12h8" />
+                  </svg>
+                )}
               </div>
-              <h2 className="empty-title">匣中尚无藏品</h2>
+              <h2 className="empty-title">
+                {filterActive ? '没有符合日期的卡片' : '匣中尚无藏品'}
+              </h2>
               <p className="empty-text">
-                收入第一张卡片吧。可以只拍正面，也可以正反两面一起收进来。
+                {filterActive
+                  ? '换个日期区间，或清除筛选后再看看。'
+                  : '收入第一张卡片吧。可以只拍正面，也可以正反两面一起收进来。'}
               </p>
-              <GlassButton
-                material="tinted"
-                size="lg"
-                icon={<IconPlus size={17} />}
-                iconPosition="start"
-                className="bg-rose-deep text-white"
-                onClick={onOpenUpload}
-              >
-                收录第一张卡
-              </GlassButton>
+              {filterActive ? (
+                <GlassButton
+                  material="tinted"
+                  size="lg"
+                  icon={<IconFilter size={17} />}
+                  iconPosition="start"
+                  className="bg-rose-deep text-white"
+                  onClick={onClearFilter}
+                >
+                  清除筛选
+                </GlassButton>
+              ) : (
+                <GlassButton
+                  material="tinted"
+                  size="lg"
+                  icon={<IconPlus size={17} />}
+                  iconPosition="start"
+                  className="bg-rose-deep text-white"
+                  onClick={onOpenUpload}
+                >
+                  收录第一张卡
+                </GlassButton>
+              )}
             </GlassCard>
           </div>
         ) : null}

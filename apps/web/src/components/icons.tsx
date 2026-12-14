@@ -212,6 +212,23 @@ export function IconMore(props: IconProps) {
   )
 }
 
+export function IconFilter(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 5h16l-6.2 7.4v5.6l-3.6 2v-7.6L4 5Z" />
+    </svg>
+  )
+}
+
+export function IconTheme(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 export function IconEdit(props: IconProps) {
   return (
     <svg {...base(props)}>

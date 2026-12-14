@@ -177,7 +177,7 @@ function LoginPanel({
             value={active}
             onValueChange={(next) => setMethod(next)}
             options={methods.map((value) => ({ value, label: METHOD_META[value].label }))}
-            highlightClassName="bg-white"
+            highlightClassName="bg-white dark:bg-white/15"
           />
         </div>
       ) : null}

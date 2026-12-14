@@ -198,6 +198,15 @@
   background: transparent;
 }
 
+.settings-theme-row {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.theme-tabs {
+  flex: none;
+}
+
 .security-action {
   flex: none;
 }

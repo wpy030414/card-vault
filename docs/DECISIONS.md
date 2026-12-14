@@ -145,6 +145,14 @@ D11 的暖粉配色与收藏氛围保留，但底色改为更清晰的暖橙/玫
 
 所有 `GlassDialog` 一律设置 `dismissible={false}`，自定义 `.sheet-backdrop` 面板移除点击外部关闭和 Esc 监听：弹窗只能通过界面上的取消/关闭/确认按钮退出，避免误触丢失输入。所有「取消」按钮改为实色 `.dialog-cancel-btn`（暖纸色实底与描边），不再使用 `GlassButton`/透明玻璃。Liquid Glass 引擎会按屏幕几何把可见玻璃按钮当成邻居互相投射光线与折射，弹窗叠在带玻璃控件的面板上时，下层按钮会干扰上层弹窗玻璃；因此在嵌套弹窗打开时暂不渲染下层面板（卡包 sheet、裁切模式 sheet、设置页通行密钥 list card），并把其余下层容器标记 `data-glass-skip` 退出玻璃采样，保证上层弹窗控件干净、不被下层玻璃干扰。
 
+## D32. 卡片坠落过渡、日期区间筛选与主题切换
+
+选中卡片不再立即切到端详：`RingStage` 先进入 `is-dismissing` 状态，选中槽位保持原位并置顶，其余槽位通过 CSS 独立的 `translate/rotate` 属性错峰向下坠落（不覆盖原有 `transform` 弧线排布），等待动画时长与最长延迟结束后才触发 `onExamine`，再以源卡当时的矩形做共享元素过渡；`.vault.is-examining .ring-stage` 只做极短淡出，避免整扇牌再次移动。
+
+快速浏览页右上角增加筛选按钮，点击打开 `GlassDialog` 日期区间筛选（起止日期，可单边留空，可清除）；筛选状态保存在 App 中并作用于当前卡包列表、进度与端详前后切换。筛选按钮在有筛选时为玫瑰主题色玻璃，无筛选时为白色玻璃；筛选后无结果时空状态提示可清除筛选。
+
+设置「功能」增加主题设置：跟随系统 / 浅色 / 深色，模式持久化到 `localStorage`，由 `lib/theme.ts` 写入 `html[data-theme]` 与 `color-scheme`（系统模式监听 `prefers-color-scheme`）。Tailwind 的 `dark` variant 改为绑定 `[data-theme='dark']`，使 Liquid Glass 自带 `dark:` 样式跟随主题；Liquid Glass 引擎依据 `color-scheme` 自动选择深色玻璃，同时新增 `styles/theme.css` 覆盖暗色下各面板、卡片页、端详、弹窗、表单与登录页的硬编码浅色。
+
 ## D31. 账号卡只显示用户名，图标按钮与通行密钥列表层级
 
 设置页账号卡做减法：头像右侧只保留用户名一行（回退昵称，不再显示第二行昵称/账号说明）；原「登录与安全」里的用户名修改收编进账号卡，与退出登录一起改为头像右侧的图标按钮（`aria-label` 与 `title` 保留完整含义）。退出登录确认改为 Regular `GlassDialog`（非 alert）+ 实色取消按钮 + `GlassButton` 玫瑰色主按钮，使整个退出流程保持 Liquid Glass 观感。通行密钥从「登录与安全」中的 item 行提升为独立分组标题，右侧放添加按钮，下方 list card 逐行展示多枚通行密钥；自定义裁切模式获得「功能」分组标题。按用户要求，本项目不再编写、维护或运行 E2E 测试，提交前只跑 `pnpm check`。

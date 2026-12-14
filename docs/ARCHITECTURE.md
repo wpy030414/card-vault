@@ -76,13 +76,16 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - 视觉叠放以列表顺序为准：越靠前（卡片日期越晚）的卡片 z-index 越高，压住后面的卡片；不按槽位或居中位置改变叠放，因此最新卡片始终在最上层。
 - 槽位边界落在最外侧牌外半格：牌离开扇面时沿弧线继续滑出并在半张牌的距离内淡出。
 - 惯性用指数摩擦并夹在两端范围内，停驻用四次缓出吸附到 `step` 的整数倍。
+- 选中卡片时先进入 dismissing 状态：选中槽位置顶保持不动，其余槽位用独立的 `translate/rotate` CSS 动画错峰向下坠落；等待动画完成后才调用 `onExamine` 进入端详，`origin` 取选中卡当时的位置用于共享元素过渡。
+- 快速浏览右上角有筛选按钮（`GlassButton`），有日期筛选时用玫瑰主题色 tinted 玻璃，否则白色玻璃；筛选弹窗用 `GlassDialog`（`dismissible={false}`）输入起止日期，App 用 `dateFilter` 过滤当前卡包列表并联动手牌环进度与端详前后切换。
 
 ## 5. 编辑与删除
 
 - `PATCH /api/cards/:id` 只更新标题与日期；校验与创建一致。
 - 端详左上角菜单提供编辑/删除；编辑用轻量弹窗，删除先确认，再播放缩小淡出动画。
 - 端详屏幕左右两侧提供上一张/下一张玻璃按钮，按当前卡包列表顺序切换；到列表两端时禁用。
-- 设置页账号卡展示头像、右侧只显示用户名与编辑/退出登录图标按钮；「通行密钥」为标题级分组（标题右侧添加按钮），下方 list card 展示多枚通行密钥；「功能」标题下为自定义裁切模式入口；不显示「收藏匣」标题。退出登录使用 Liquid Glass 确认弹窗（实色取消 + 玻璃主按钮）二次确认。
+- 设置页账号卡展示头像、右侧只显示用户名与编辑/退出登录图标按钮；「通行密钥」为标题级分组（标题右侧添加按钮），下方 list card 展示多枚通行密钥；「功能」标题下包含主题分段控件（`GlassTabs`：跟随系统/浅色/深色）与自定义裁切模式入口；不显示「收藏匣」标题。退出登录使用 Liquid Glass 确认弹窗（实色取消 + 玻璃主按钮）二次确认。
+- 主题：`ThemeMode` 存入 `localStorage`（`cardvault.theme`）；`lib/theme.ts` 将解析后的 light/dark 写入 `html[data-theme]` 与 `color-scheme`，跟随系统时监听 `prefers-color-scheme`。Tailwind v4 的 `dark` variant 通过 `@custom-variant dark` 绑定到 `[data-theme='dark']`，Liquid Glass 引擎依据 `color-scheme` 自动切换明暗玻璃；`styles/theme.css` 覆盖暗色背景、面板、卡片页、端详、弹窗与表单控件等硬编码颜色。
 - 牌山 → 端详使用共享元素过渡：记录源卡的中心、未旋转宽高与角度，端详卡从该位置旋转、平移、缩放到位。
 
 ## 6. 卡面检测与拉正

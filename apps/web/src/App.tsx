@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
 import { BottomTabbar, type MainView } from './components/BottomTabbar'
 import { CropPresetDialog } from './components/CropPresetDialog'
+import { DateFilterDialog, type DateFilter } from './components/DateFilterDialog'
 import { ExamineView } from './components/ExamineView'
 import { LoginScreen } from './components/LoginScreen'
 import { PackDialog } from './components/PackDialog'
@@ -10,6 +11,7 @@ import { UploadDialog } from './components/UploadDialog'
 import { VaultScreen } from './components/VaultScreen'
 import { GlassCard } from './components/liquid-glass'
 import { IconVault } from './components/icons'
+import { applyThemeMode, readThemeMode, storeThemeMode, type ThemeMode } from './lib/theme'
 import type {
   CardMeta,
   CardOrigin,
@@ -76,9 +78,19 @@ export default function App() {
   const [uploadOpen, setUploadOpen] = useState(false)
   const [presets, setPresets] = useState<CropPreset[]>([])
   const [presetManagerOpen, setPresetManagerOpen] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [dateFilter, setDateFilter] = useState<DateFilter | null>(null)
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => readThemeMode())
   const [resetKey, setResetKey] = useState(0)
   const [toast, setToast] = useState<Toast | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => applyThemeMode(themeMode), [themeMode])
+
+  const handleThemeModeChange = useCallback((mode: ThemeMode) => {
+    storeThemeMode(mode)
+    setThemeMode(mode)
+  }, [])
 
   const notice = useMemo(() => {
     const code = new URLSearchParams(window.location.search).get('login')
@@ -213,6 +225,8 @@ export default function App() {
     setPresets([])
     setPresetManagerOpen(false)
     setPackDialogOpen(false)
+    setFilterOpen(false)
+    setDateFilter(null)
   }, [])
 
   const handleCreated = useCallback(
@@ -328,10 +342,22 @@ export default function App() {
     setAuth({ status: 'authed', user })
   }, [])
 
-  const packCards = useMemo(
-    () => cards.filter((card) => card.packId === currentPackId),
-    [cards, currentPackId],
-  )
+  const packCards = useMemo(() => {
+    return cards.filter((card) => {
+      if (card.packId !== currentPackId) return false
+      if (!dateFilter) return true
+      if (dateFilter.start && card.cardDate < dateFilter.start) return false
+      if (dateFilter.end && card.cardDate > dateFilter.end) return false
+      return true
+    })
+  }, [cards, currentPackId, dateFilter])
+
+  const filterActive = Boolean(dateFilter && (dateFilter.start || dateFilter.end))
+
+  const handleApplyFilter = useCallback((next: DateFilter | null) => {
+    setDateFilter(next && (next.start || next.end) ? next : null)
+    setFilterOpen(false)
+  }, [])
 
   const displayedPacks = useMemo(() => {
     const counts = new Map<string, number>()
@@ -373,6 +399,8 @@ export default function App() {
         <SettingsScreen
           user={auth.user}
           onUserUpdated={handleUserUpdated}
+          themeMode={themeMode}
+          onThemeModeChange={handleThemeModeChange}
           onOpenCropPresets={() => setPresetManagerOpen(true)}
           onLogout={() => void handleLogout()}
           notify={notify}
@@ -384,6 +412,10 @@ export default function App() {
           cards={packCards}
           isExamining={Boolean(examineCard)}
           resetKey={resetKey}
+          filterActive={filterActive}
+          filterOpen={filterOpen}
+          onOpenFilter={() => setFilterOpen(true)}
+          onClearFilter={() => setDateFilter(null)}
           onExamine={(card, origin) => {
             setExamineId(card.id)
             setExamineOrigin(origin ?? null)
@@ -452,6 +484,14 @@ export default function App() {
           onCreate={handlePresetCreate}
           onDelete={handlePresetDelete}
           notify={notify}
+        />
+      ) : null}
+
+      {filterOpen ? (
+        <DateFilterDialog
+          filter={dateFilter}
+          onApply={handleApplyFilter}
+          onClose={() => setFilterOpen(false)}
         />
       ) : null}
 

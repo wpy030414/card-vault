@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@cardvault/shared/types'
 import { api } from '../api'
-import { GlassButton } from '@/components/liquid-glass'
+import type { ThemeMode } from '../lib/theme'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import {
   GlassDialog,
   GlassDialogContent,
@@ -11,20 +12,30 @@ import {
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { AccountSecurityPanel } from './AccountSecurityPanel'
-import { IconChevronRight, IconCrop, IconEdit, IconLogout } from './icons'
+import { IconChevronRight, IconCrop, IconEdit, IconLogout, IconTheme } from './icons'
 
 interface SettingsScreenProps {
   user: User
   onUserUpdated: (user: User) => void
+  themeMode: ThemeMode
+  onThemeModeChange: (mode: ThemeMode) => void
   onOpenCropPresets: () => void
   onLogout: () => void
   notify: (message: string, kind?: 'ok' | 'error') => void
 }
 
-/** 设置页：账号卡（头像、用户名、编辑/退出图标按钮）、通行密钥、功能（裁切模式） */
+const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
+  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+]
+
+/** 设置页：账号卡（头像、用户名、编辑/退出图标按钮）、通行密钥、功能（主题、裁切模式） */
 export function SettingsScreen({
   user,
   onUserUpdated,
+  themeMode,
+  onThemeModeChange,
   onOpenCropPresets,
   onLogout,
   notify,
@@ -110,6 +121,24 @@ export function SettingsScreen({
           <section className="settings-section" aria-label="功能">
             <h2 className="settings-section-title">功能</h2>
             <div className="settings-list panel">
+              <div className="settings-row settings-row-static settings-theme-row">
+                <span className="settings-row-icon" aria-hidden="true">
+                  <IconTheme size={18} />
+                </span>
+                <span className="settings-row-text">
+                  <strong>主题</strong>
+                </span>
+                <GlassTabs
+                  aria-label="主题"
+                  size="md"
+                  value={themeMode}
+                  onValueChange={onThemeModeChange}
+                  options={THEME_OPTIONS}
+                  highlightClassName="bg-white dark:bg-white/15"
+                  className="theme-tabs"
+                />
+              </div>
+              <div className="settings-divider" aria-hidden="true" />
               <button type="button" className="settings-row" onClick={onOpenCropPresets}>
                 <span className="settings-row-icon" aria-hidden="true">
                   <IconCrop size={18} />

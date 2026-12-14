@@ -102,8 +102,35 @@
   margin-left: calc(var(--card-w) / -2);
   margin-top: calc(var(--card-h) / -2);
   transform-origin: 50% 50%;
+  translate: 0 0;
   will-change: transform, opacity;
   transition: opacity 0.4s ease;
+}
+
+.ring-stage.is-dismissing .ring-slot:not(.is-chosen) {
+  animation: card-fall 0.55s cubic-bezier(0.45, 0.05, 0.82, 0.35) both;
+  animation-delay: var(--fall-delay, 0ms);
+  pointer-events: none;
+}
+
+.ring-stage.is-dismissing .ring-slot.is-chosen {
+  z-index: 500 !important;
+}
+
+.ring-stage.is-dismissing .ring-progress {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+@keyframes card-fall {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  100% {
+    translate: 0 108vh;
+    rotate: var(--fall-rotate, 0deg);
+  }
 }
 
 .ring-card {
@@ -384,12 +411,29 @@
   pointer-events: none;
 }
 
+/* ── 筛选按钮（右上角） ─────────────────────────────── */
+
+.vault-tools {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: clamp(16px, 3.4vw, 40px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vault-filter-btn {
+  flex: none;
+}
+
 /* ── 端详态：圆环退场 ───────────────────────────────── */
 
 .vault.is-examining .ring-stage {
-  transform: translateY(28vh) scale(0.92);
   opacity: 0;
-  filter: blur(6px);
+  transform: none;
+  filter: none;
+  transition: opacity 0.12s ease;
 }
 
 .vault.is-examining .ring-track,

@@ -1,0 +1,329 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f7e9e7;
+  --ink-dim: #d9bcc0;
+  --ink-faint: #b5969c;
+  --paper: #1b1215;
+  --cream: #24171a;
+  --blush: #2d1b20;
+  --rose: #d88f98;
+  --rose-deep: #b85f6e;
+  --rose-soft: #3b2329;
+  --gold: #d8b08a;
+  --line: rgba(246, 211, 215, 0.16);
+  --line-strong: rgba(246, 211, 215, 0.3);
+  --danger: #f08e93;
+  --success: #7cc99b;
+  --color-ink: #f7e9e7;
+  --color-ink-dim: #d9bcc0;
+  --color-ink-faint: #b5969c;
+  --color-paper: #1b1215;
+  --color-cream: #24171a;
+  --color-blush: #2d1b20;
+  --color-rose: #d88f98;
+  --color-rose-deep: #b85f6e;
+  --color-rose-soft: #3b2329;
+  --color-gold: #d8b08a;
+  --color-danger: #f08e93;
+  --color-success: #7cc99b;
+}
+
+html[data-theme='dark'] {
+  background: #120c0f;
+}
+
+html[data-theme='dark'] body {
+  background:
+    radial-gradient(46% 40% at 6% 4%, rgba(164, 75, 92, 0.42), transparent 70%),
+    radial-gradient(44% 42% at 96% 8%, rgba(136, 63, 86, 0.4), transparent 70%),
+    radial-gradient(64% 54% at 50% 112%, rgba(126, 56, 75, 0.36), transparent 72%),
+    radial-gradient(38% 36% at 80% 70%, rgba(158, 104, 84, 0.24), transparent 70%),
+    radial-gradient(40% 38% at 18% 78%, rgba(120, 55, 70, 0.3), transparent 72%),
+    linear-gradient(162deg, #1d1316 0%, #180f12 36%, #140c0f 68%, #0e090b 100%);
+}
+
+html[data-theme='dark'] body::before {
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+/* 玻璃控件在暗色下使用深色底与浅色文字 */
+html[data-theme='dark'] .bg-white\/70,
+html[data-theme='dark'] .bg-white\/75 {
+  background-color: rgba(58, 38, 45, 0.78);
+}
+
+html[data-theme='dark'] .bg-white\/65 {
+  background-color: rgba(52, 34, 40, 0.78);
+}
+
+html[data-theme='dark'] .panel {
+  background:
+    radial-gradient(90% 60% at 18% 0%, rgba(92, 62, 72, 0.5), transparent 70%),
+    linear-gradient(165deg, #261a1f 0%, #1f1519 48%, #1a1115 100%);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.45),
+    0 6px 18px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme='dark'] .dialog-cancel-btn {
+  background-color: #3b252c;
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme='dark'] .dialog-cancel-btn:hover {
+  background-color: #46303a;
+}
+
+/* ── 卡片页 ─────────────────────────────────────────── */
+
+html[data-theme='dark'] .vault::before {
+  background:
+    radial-gradient(50% 38% at 50% 30%, rgba(120, 62, 76, 0.28), transparent 76%),
+    radial-gradient(90% 34% at 50% 88%, rgba(158, 78, 96, 0.18), transparent 74%);
+}
+
+html[data-theme='dark'] .ring-aura {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(92, 44, 58, 0.42) 0%,
+    rgba(74, 34, 46, 0.2) 42%,
+    transparent 70%
+  );
+}
+
+html[data-theme='dark'] .ring-track {
+  border-color: rgba(244, 206, 212, 0.16);
+  box-shadow:
+    inset 0 0 70px rgba(216, 143, 152, 0.05),
+    0 0 80px rgba(120, 55, 70, 0.1);
+}
+
+html[data-theme='dark'] .ring-track::before {
+  border-color: rgba(244, 206, 212, 0.06);
+}
+
+html[data-theme='dark'] .ring-progress-count,
+html[data-theme='dark'] .ring-pack-chip {
+  background: rgba(38, 25, 30, 0.74);
+  border-color: rgba(244, 206, 212, 0.16);
+}
+
+html[data-theme='dark'] .empty-icon {
+  background: rgba(48, 31, 37, 0.7);
+  border-color: rgba(244, 206, 212, 0.16);
+}
+
+html[data-theme='dark'] .toast-text {
+  color: var(--ink);
+}
+
+/* ── 端详 ───────────────────────────────────────────── */
+
+html[data-theme='dark'] .examine-backdrop {
+  background:
+    radial-gradient(58% 52% at 50% 38%, rgba(84, 44, 56, 0.62), transparent 72%),
+    radial-gradient(100% 100% at 50% 50%, rgba(37, 22, 27, 0.86), rgba(20, 12, 15, 0.94));
+}
+
+html[data-theme='dark'] .examine-face {
+  background: #1c1216;
+  box-shadow:
+    0 0 0 1px rgba(185, 105, 118, 0.4),
+    0 0 0 5px rgba(36, 22, 27, 0.92),
+    0 0 0 6px rgba(185, 105, 118, 0.22),
+    0 40px 80px rgba(0, 0, 0, 0.48),
+    0 14px 30px rgba(0, 0, 0, 0.32),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme='dark'] .examine-face.back {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(255, 247, 249, 0.2) 0 6%, transparent 7%),
+    repeating-conic-gradient(
+      from 0deg at 50% 44%,
+      rgba(255, 246, 248, 0.12) 0deg 1.3deg,
+      transparent 1.3deg 7deg
+    ),
+    repeating-radial-gradient(
+      circle at 50% 44%,
+      transparent 0 8.5%,
+      rgba(255, 246, 248, 0.07) 8.5% 9%,
+      transparent 9% 17%
+    ),
+    linear-gradient(150deg, #5c3641 0%, #4b2c36 55%, #3a2029 100%);
+}
+
+/* ── 面板与弹窗控件 ─────────────────────────────────── */
+
+html[data-theme='dark'] .sheet-backdrop {
+  background: rgba(15, 10, 12, 0.62);
+}
+
+html[data-theme='dark'] .sheet-foot {
+  background: rgba(30, 20, 24, 0.42);
+  border-top-color: rgba(244, 206, 212, 0.12);
+}
+
+html[data-theme='dark'] .sheet-head {
+  border-bottom-color: rgba(244, 206, 212, 0.12);
+}
+
+html[data-theme='dark'] .pick-slot {
+  border-color: rgba(244, 206, 212, 0.22);
+  background:
+    radial-gradient(70% 60% at 50% 18%, rgba(72, 46, 54, 0.6), transparent 70%),
+    linear-gradient(160deg, rgba(42, 27, 33, 0.8), rgba(31, 20, 25, 0.66));
+}
+
+html[data-theme='dark'] .pick-slot:hover {
+  border-color: rgba(244, 206, 212, 0.42);
+  background: linear-gradient(160deg, rgba(56, 36, 43, 0.9), rgba(38, 24, 30, 0.86));
+}
+
+html[data-theme='dark'] .pick-slot.is-filled {
+  border-color: rgba(244, 206, 212, 0.24);
+}
+
+html[data-theme='dark'] .pick-slot-actions button,
+html[data-theme='dark'] .pick-slot-badge {
+  background: rgba(42, 27, 33, 0.94);
+  border-color: rgba(244, 206, 212, 0.22);
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .pick-slot-actions button:hover {
+  background: #332027;
+  border-color: rgba(244, 206, 212, 0.4);
+}
+
+html[data-theme='dark'] .crop-frame-wrap {
+  background:
+    radial-gradient(80% 80% at 50% 0%, rgba(68, 43, 51, 0.6), transparent 70%),
+    rgba(30, 20, 24, 0.62);
+  border-color: rgba(244, 206, 212, 0.14);
+}
+
+html[data-theme='dark'] .preset-item {
+  background: rgba(48, 31, 38, 0.58);
+  border-color: rgba(244, 206, 212, 0.16);
+}
+
+html[data-theme='dark'] .preset-thumb-frame {
+  fill: rgba(42, 27, 33, 0.9);
+  stroke: rgba(244, 206, 212, 0.26);
+}
+
+html[data-theme='dark'] .preset-empty,
+html[data-theme='dark'] .preset-pick {
+  background: rgba(38, 25, 30, 0.5);
+  border-color: rgba(244, 206, 212, 0.26);
+}
+
+html[data-theme='dark'] .preset-pick:hover:not(:disabled) {
+  background: rgba(58, 37, 44, 0.8);
+  border-color: rgba(244, 206, 212, 0.5);
+}
+
+html[data-theme='dark'] .preset-empty-mark {
+  background: rgba(52, 34, 40, 0.7);
+  border-color: rgba(244, 206, 212, 0.16);
+}
+
+html[data-theme='dark'] .details-preview .thumb {
+  background: #1e1418;
+}
+
+/* ── 设置页 ─────────────────────────────────────────── */
+
+html[data-theme='dark'] .settings-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme='dark'] .settings-row:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme='dark'] .settings-row-static:hover,
+html[data-theme='dark'] .settings-row-static:active {
+  background: transparent;
+}
+
+html[data-theme='dark'] .settings-row-icon,
+html[data-theme='dark'] .passkey-item-icon {
+  background: rgba(60, 39, 46, 0.66);
+  border-color: rgba(244, 206, 212, 0.14);
+}
+
+html[data-theme='dark'] .settings-row.is-danger .settings-row-icon {
+  background: rgba(92, 40, 48, 0.5);
+  border-color: rgba(240, 142, 147, 0.22);
+}
+
+html[data-theme='dark'] .settings-divider {
+  background: rgba(244, 206, 212, 0.12);
+}
+
+html[data-theme='dark'] .settings-screen {
+  scrollbar-color: rgba(244, 206, 212, 0.3) transparent;
+}
+
+/* ── 卡包面板 ───────────────────────────────────────── */
+
+html[data-theme='dark'] .pack-item {
+  background: rgba(46, 30, 36, 0.56);
+  border-color: rgba(244, 206, 212, 0.16);
+}
+
+html[data-theme='dark'] .pack-item.is-active {
+  background: rgba(62, 40, 48, 0.78);
+  border-color: rgba(244, 206, 212, 0.38);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+html[data-theme='dark'] .pack-item-icon {
+  background: linear-gradient(155deg, #3a252d, #2b1a20);
+  border-color: rgba(244, 206, 212, 0.16);
+}
+
+/* ── 登录页 ─────────────────────────────────────────── */
+
+html[data-theme='dark'] .login-scene::before {
+  border-color: rgba(244, 206, 212, 0.12);
+  box-shadow:
+    0 0 0 72px rgba(244, 206, 212, 0.03),
+    0 0 0 164px rgba(185, 105, 118, 0.04),
+    inset 0 0 180px rgba(92, 52, 64, 0.2);
+}
+
+html[data-theme='dark'] .login-dust span {
+  background: rgba(255, 228, 230, 0.65);
+  box-shadow: 0 0 12px rgba(244, 180, 190, 0.45);
+}
+
+html[data-theme='dark'] .qr-frame {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme='dark'] .qr-skeleton {
+  color: var(--ink-dim);
+}
+
+/* 滚动条与滤镜 */
+html[data-theme='dark'] * {
+  scrollbar-color: rgba(244, 206, 212, 0.28) transparent;
+}
+
+html[data-theme='dark'] *::-webkit-scrollbar-thumb {
+  background: rgba(244, 206, 212, 0.24);
+}
+
+html[data-theme='dark'] .crop-busy {
+  background: rgba(28, 18, 22, 0.8);
+}

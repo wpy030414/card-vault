@@ -36,7 +36,7 @@ export function BottomTabbar({ view, onViewChange, onOpenPacks, onAdd }: BottomT
         value={view}
         onValueChange={onViewChange}
         options={VIEW_OPTIONS}
-        highlightClassName="bg-white"
+        highlightClassName="bg-white dark:bg-white/15"
         className="tabbar-tabs"
       />
 

@@ -196,6 +196,40 @@ body::before {
   transform: scale(0.97);
 }
 
+/* ── 日期筛选弹窗 ───────────────────────────────────── */
+
+.date-filter-form {
+  display: grid;
+  gap: 14px;
+}
+
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.filter-clear-btn {
+  justify-self: start;
+  padding: 2px 4px;
+  background: none;
+  border: none;
+  color: var(--rose-deep);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-clear-btn:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .filter-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── 普通面板（玻璃只用于控件，面板保持自己的底色） ── */
 
 .panel {
