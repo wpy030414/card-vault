@@ -11,6 +11,15 @@ import type { CardMeta, CardOrigin, CropPreset, CropQuad, User } from '@cardvaul
 
 type AuthState = { status: 'loading' } | { status: 'anon' } | { status: 'authed'; user: User }
 
+/** 与 GET /api/cards 一致：卡片日期倒序，同日按创建时间倒序 */
+function sortCards(list: CardMeta[]): CardMeta[] {
+  return [...list].sort((a, b) => {
+    if (a.cardDate !== b.cardDate) return a.cardDate < b.cardDate ? 1 : -1
+    if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt
+    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
+  })
+}
+
 interface Toast {
   id: number
   message: string
@@ -141,7 +150,7 @@ export default function App() {
 
   const handleCreated = useCallback(
     (card: CardMeta) => {
-      setCards((current) => [card, ...current])
+      setCards((current) => sortCards([card, ...current]))
       setUploadOpen(false)
       setResetKey((value) => value + 1)
       notify(`《${card.title}》已收入匣中`)
@@ -162,7 +171,9 @@ export default function App() {
   const handleUpdate = useCallback(
     async (card: CardMeta, patch: { title: string; cardDate: string; holo: boolean }) => {
       const result = await api.updateCard(card.id, patch)
-      setCards((current) => current.map((item) => (item.id === card.id ? result.card : item)))
+      setCards((current) =>
+        sortCards(current.map((item) => (item.id === card.id ? result.card : item))),
+      )
       notify('已保存')
     },
     [notify],

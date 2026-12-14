@@ -131,7 +131,7 @@ export async function listCards(userId: string): Promise<CardMeta[]> {
     })
     .from(cards)
     .where(eq(cards.userId, userId))
-    .orderBy(desc(cards.createdAt), desc(cards.id))
+    .orderBy(desc(cards.cardDate), desc(cards.createdAt), desc(cards.id))
   // 列表只读尺寸字段，BLOB 始终留在库里按需取用
   return rows.map((row) => metaOf(row, row.backWidth != null && row.backHeight != null))
 }

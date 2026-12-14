@@ -22,7 +22,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/cards` | 当前用户的卡片，按创建时间倒序 |
+| GET | `/api/cards` | 当前用户的卡片，按 `card_date` 倒序，同日按创建时间倒序 |
 | POST | `/api/cards` | 创建；校验标题、日期、`holo` 与两张图片 |
 | PATCH | `/api/cards/:id` | 更新标题、日期与镀层；不传 `holo` 时保持原值，只能改自己的卡片 |
 | DELETE | `/api/cards/:id` | 只能删除自己的卡片 |
