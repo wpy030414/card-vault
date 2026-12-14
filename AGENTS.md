@@ -15,7 +15,7 @@ CardVault 是单用户、单页的私人卡牌收藏应用：QQ 扫码登录后�
 - 先读 `docs/PRD.md` 判断行为语义，再读 `docs/ARCHITECTURE.md` 与 `docs/DECISIONS.md` 理解既有取舍；动手前先看 `docs/specs/` 中是否有对应模块规格。
 - 新增或修改功能时，同步更新对应的 `docs/specs/module-*.md` 与 `docs/DECISIONS.md`；文档放在 `docs/` 下，仓库内不放截图、示意图或二进制资源。
 - 数据模型变更必须通过 `pnpm db:generate` 生成迁移，不要手改 `apps/server/drizzle/` 下的既有迁移。
-- 提交前至少运行 `pnpm check`；涉及交互、接口或持久化的改动需跑 `pnpm test:e2e`。
+- 提交前至少运行 `pnpm check`；按用户要求不再编写、维护或运行 E2E 测试。
 - E2E 使用独立端口 4318 与 `.e2e-data` 数据目录；本地调试使用 `DATA_DIR` 指向的项目内 `data/`，两者都不要提交。
 - `DEV_AUTH=1` 只允许出现在本地环境；生产部署保持为空。
 - 新增依赖前先评估是否必要：后端使用 Hono + `@hono/node-server`，认证统一使用 `@homurajs/auth`（含 `@homurajs/auth/hono`、`@homurajs/auth/tables`、`@homurajs/auth/webauthn`）与 `@simplewebauthn/server`，不要引入 Express、Fastify、Nest 或其它平行认证库；前端运行时只保留 React、数据库相关依赖、Liquid Glass 组件所需的 `@ui-sdk/core`、`@ui-sdk/react`，以及通行密钥所需的 `@simplewebauthn/browser`，构建/检查统一交给 vp（Vite+），不要另引 tsup、prettier、eslint 等平行工具。Liquid Glass 组件放在 `apps/web/src/components/liquid-glass/`，按上游原样复制，不手改组件源码；样式使用 Tailwind CSS v4（`tailwindcss`、`@tailwindcss/vite`）。

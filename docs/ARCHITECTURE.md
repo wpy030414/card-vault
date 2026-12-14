@@ -10,7 +10,7 @@
   ▼
 Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack 打包）
   ├─ auth.ts      @homurajs/auth 会话/WebAuthn + QQ 扫码 + 开发登录
-  ├─ account.ts   当前账号用户名、密码设置
+  ├─ account.ts   当前账号用户名设置
   ├─ packs.ts     卡包 CRUD 与默认卡包补齐
   ├─ cards.ts     卡片与图片 BLOB
   ├─ http.ts      JSON、Cookie、限流辅助
@@ -82,7 +82,7 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - `PATCH /api/cards/:id` 只更新标题与日期；校验与创建一致。
 - 端详左上角菜单提供编辑/删除；编辑用轻量弹窗，删除先确认，再播放缩小淡出动画。
 - 端详屏幕左右两侧提供上一张/下一张玻璃按钮，按当前卡包列表顺序切换；到列表两端时禁用。
-- 设置页账号卡展示头像与用户名（在头像右侧）及右侧的退出登录按钮；「登录与安全」提供用户名设置与多枚通行密钥管理，自定义裁切模式入口保留；不显示「收藏匣」标题，退出仍需在 Liquid Glass 确认弹窗中二次确认。
+- 设置页账号卡展示头像、右侧只显示用户名与编辑/退出登录图标按钮；「通行密钥」为标题级分组（标题右侧添加按钮），下方 list card 展示多枚通行密钥；「功能」标题下为自定义裁切模式入口；不显示「收藏匣」标题。退出登录使用 Liquid Glass 确认弹窗（实色取消 + 玻璃主按钮）二次确认。
 - 牌山 → 端详使用共享元素过渡：记录源卡的中心、未旋转宽高与角度，端详卡从该位置旋转、平移、缩放到位。
 
 ## 6. 卡面检测与拉正
@@ -107,7 +107,7 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 ## 8. 安全与边界
 
 - API 不校验 Origin：会话 Cookie 为 `SameSite=Lax` + `HttpOnly`，跨站写请求不会携带凭据；登录/注册与扫码取码接口另有按 IP 限流。WebAuthn 路由单独校验 Origin 与 RP ID，认证 challenge 绑定 HttpOnly Cookie。
-- 密码使用 `@homurajs/auth` 的 scrypt 哈希；refresh token 仅存 SHA-256；旧会话表已移除。
+- 已移除账密登录与密码读写接口；refresh token 仅存 SHA-256；旧会话表已移除。
 - 静态资源路径规范化，禁止越出 `apps/server/dist/client`。
 - 响应带 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 等头。
 - 图片读取校验 `userId`，避免横向越权。
@@ -119,6 +119,6 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - 前端始终按当前卡包过滤本地卡片元数据；当前卡包 id 存在 `localStorage`，无效时回退到列表中的第一个卡包。切换卡包会重新挂载手牌环，从该卡包第一张开始展示。
 - 底部 `BottomTabbar` 由三个同高（48px）的 Liquid Glass 控件组成：左侧 `GlassButton`（图标按钮，打开卡包管理）、中间 `GlassTabs`（`卡片 | 设置` 分段）、右侧玫瑰色 `GlassButton`（`+`，打开收录面板）；间距 8px，玻璃仍只落在控件上。端详打开时 tabbar 不渲染。
 - 卡包管理使用普通 `.panel` 面板与玻璃控件：顶部新建输入 + 按钮，列表行显示卡包图标、名称、卡片数与当前标记，行尾为重命名/删除图标按钮；重命名与删除确认走 `GlassDialog`。
-- 卡片页不再有顶部栏；当前卡包名以 chip 显示在底部进度 `x/y` 左侧。设置页 `SettingsScreen` 是普通可滚动页面，顶部只有「设置」标题（不显示 CardVault 与「收藏匣」字样），包含账号卡（头像、用户名、退出登录）、登录与安全（用户名、多枚通行密钥）与自定义裁切模式入口。
+- 设置页账号卡展示头像、右侧只显示用户名，以及用户名编辑/退出登录两个玻璃图标按钮；下方「通行密钥」分组标题右侧为添加按钮，list card 展示多枚通行密钥；「功能」分组标题下为自定义裁切模式入口；不显示「收藏匣」标题。退出登录使用 Liquid Glass 确认弹窗（正文 + 实色取消 + 玻璃主按钮），退出仍需二次确认。
 - 弹窗交互：所有 `GlassDialog` 传 `dismissible={false}`，自定义 `.sheet-backdrop` 取消点击外部关闭并移除 Esc 处理，只能通过界面按钮退出；所有「取消」按钮用实色 `.dialog-cancel-btn`，不使用 Liquid Glass。
-- 玻璃叠层隔离：嵌套弹窗打开时（卡包重命名/删除、裁切模式删除、设置页安全弹窗）暂不渲染下层面板（`.sheet` 或登录与安全面板），使其玻璃视图从引擎与折光采样中移除；其余下层内容挂 `data-glass-skip`，避免下层 Liquid Glass 的光/折射干扰上层弹窗控件。
+- 玻璃叠层隔离：嵌套弹窗打开时（卡包重命名/删除、裁切模式删除、通行密钥/用户名弹窗）暂不渲染下层面板（`.sheet` 或通行密钥 list card），使其玻璃视图从引擎与折光采样中移除；其余下层内容（如账号卡）挂 `data-glass-skip`，避免下层 Liquid Glass 的光/折射干扰上层弹窗控件。

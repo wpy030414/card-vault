@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@cardvault/shared/types'
+import { api } from '../api'
 import { GlassButton } from '@/components/liquid-glass'
 import {
   GlassDialog,
-  GlassDialogClose,
   GlassDialogContent,
   GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { AccountSecurityPanel } from './AccountSecurityPanel'
-import { IconChevronRight, IconCrop, IconLogout } from './icons'
+import { IconChevronRight, IconCrop, IconEdit, IconLogout } from './icons'
 
 interface SettingsScreenProps {
   user: User
@@ -20,7 +21,7 @@ interface SettingsScreenProps {
   notify: (message: string, kind?: 'ok' | 'error') => void
 }
 
-/** 设置页：账号卡（头像、用户名、退出登录）、用户名与通行密钥、裁切模式入口 */
+/** 设置页：账号卡（头像、用户名、编辑/退出图标按钮）、通行密钥、功能（裁切模式） */
 export function SettingsScreen({
   user,
   onUserUpdated,
@@ -30,6 +31,40 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const [logoutConfirm, setLogoutConfirm] = useState(false)
   const [securityModalOpen, setSecurityModalOpen] = useState(false)
+  const [usernameOpen, setUsernameOpen] = useState(false)
+  const [usernameValue, setUsernameValue] = useState('')
+  const [usernameError, setUsernameError] = useState('')
+  const [usernameBusy, setUsernameBusy] = useState(false)
+
+  const displayName = user.username ?? user.nickname
+
+  const openUsername = () => {
+    setUsernameValue(user.username ?? '')
+    setUsernameError('')
+    setUsernameOpen(true)
+  }
+
+  const saveUsername = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (usernameBusy) return
+    const value = usernameValue.trim()
+    if (!value) {
+      setUsernameError('请填写用户名')
+      return
+    }
+    setUsernameBusy(true)
+    setUsernameError('')
+    try {
+      const { user: updated } = await api.updateUsername(value)
+      onUserUpdated(updated)
+      setUsernameOpen(false)
+      notify('用户名已保存')
+    } catch (error) {
+      setUsernameError(error instanceof Error ? error.message : '保存失败')
+    } finally {
+      setUsernameBusy(false)
+    }
+  }
 
   return (
     <div className="settings-screen">
@@ -40,34 +75,40 @@ export function SettingsScreen({
           <section
             className="settings-profile panel"
             aria-label="账号"
-            data-glass-skip={securityModalOpen || logoutConfirm ? '' : undefined}
+            data-glass-skip={securityModalOpen || logoutConfirm || usernameOpen ? '' : undefined}
           >
             <UserAvatar user={user} />
-            <div className="settings-profile-text">
-              <strong>{user.username ?? user.nickname}</strong>
-              <span>
-                {user.username && user.nickname !== user.username ? user.nickname : 'QQ 账号'}
-              </span>
+            <strong className="settings-username" title={displayName}>
+              {displayName}
+            </strong>
+            <div className="settings-profile-actions">
+              <GlassButton
+                material="tinted"
+                size="md"
+                className="profile-icon-btn w-10 !px-0 bg-white/70 text-ink"
+                onClick={openUsername}
+                aria-label={user.username ? '修改用户名' : '设置用户名'}
+                title={user.username ? '修改用户名' : '设置用户名'}
+              >
+                <IconEdit size={16} />
+              </GlassButton>
+              <GlassButton
+                material="tinted"
+                size="md"
+                className="profile-icon-btn w-10 !px-0 bg-white/70 text-danger"
+                onClick={() => setLogoutConfirm(true)}
+                aria-label="退出登录"
+                title="退出登录"
+              >
+                <IconLogout size={16} />
+              </GlassButton>
             </div>
-            <GlassButton
-              material="tinted"
-              size="md"
-              icon={<IconLogout size={16} />}
-              iconPosition="start"
-              className="account-logout bg-white/70 text-danger"
-              onClick={() => setLogoutConfirm(true)}
-            >
-              退出登录
-            </GlassButton>
           </section>
 
-          <AccountSecurityPanel
-            onUserUpdated={onUserUpdated}
-            onModalOpenChange={setSecurityModalOpen}
-            notify={notify}
-          />
+          <AccountSecurityPanel onModalOpenChange={setSecurityModalOpen} notify={notify} />
 
-          <section className="settings-section" aria-label="其他设置">
+          <section className="settings-section" aria-label="功能">
+            <h2 className="settings-section-title">功能</h2>
             <div className="settings-list panel">
               <button type="button" className="settings-row" onClick={onOpenCropPresets}>
                 <span className="settings-row-icon" aria-hidden="true">
@@ -86,17 +127,82 @@ export function SettingsScreen({
         </main>
       </div>
 
-      <GlassDialog alert dismissible={false} open={logoutConfirm} onOpenChange={setLogoutConfirm}>
+      <GlassDialog
+        open={usernameOpen}
+        dismissible={false}
+        onOpenChange={(open) => {
+          if (!open && !usernameBusy) setUsernameOpen(false)
+        }}
+      >
+        <GlassDialogContent>
+          <GlassDialogTitle>设置用户名</GlassDialogTitle>
+          <form className="security-dialog-form" onSubmit={saveUsername}>
+            <div className="field">
+              <label htmlFor="account-username">用户名</label>
+              <GlassInput
+                id="account-username"
+                value={usernameValue}
+                maxLength={40}
+                autoComplete="username"
+                size="lg"
+                material="tinted"
+                className="w-full bg-white/70 text-ink"
+                clearLabel="清空"
+                onValueChange={(next) => {
+                  setUsernameValue(next)
+                  setUsernameError('')
+                }}
+              />
+            </div>
+            {usernameError ? (
+              <p className="field-error" role="alert">
+                {usernameError}
+              </p>
+            ) : null}
+            <GlassDialogFooter>
+              <button
+                type="button"
+                className="dialog-cancel-btn"
+                onClick={() => setUsernameOpen(false)}
+              >
+                取消
+              </button>
+              <GlassButton
+                material="tinted"
+                size="lg"
+                type="submit"
+                className="dialog-primary bg-rose-deep text-white"
+                disabled={usernameBusy}
+              >
+                {usernameBusy ? '保存中…' : '保存'}
+              </GlassButton>
+            </GlassDialogFooter>
+          </form>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassDialog dismissible={false} open={logoutConfirm} onOpenChange={setLogoutConfirm}>
         <GlassDialogContent>
           <GlassDialogTitle>要退出登录吗？</GlassDialogTitle>
           <GlassDialogDescription>
             退出后需要重新扫码或用通行密钥登录才能回来，匣里的卡片不会有任何变化。
           </GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose className="dialog-cancel-btn">取消</GlassDialogClose>
-            <GlassDialogClose variant="solid" className="dialog-primary" onClick={onLogout}>
+            <button
+              type="button"
+              className="dialog-cancel-btn"
+              onClick={() => setLogoutConfirm(false)}
+            >
+              取消
+            </button>
+            <GlassButton
+              material="tinted"
+              size="lg"
+              className="dialog-primary bg-rose-deep text-white"
+              onClick={onLogout}
+            >
               退出登录
-            </GlassDialogClose>
+            </GlassButton>
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
