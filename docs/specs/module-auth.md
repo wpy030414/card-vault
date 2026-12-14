@@ -17,6 +17,7 @@
 - `webauthn_credentials`：通行密钥凭证（credential id、公钥、counter、设备类型、备份状态、显示名、最近使用时间），按用户 1:N，**一个账号可绑定多枚通行密钥**。
 - `refresh_tokens`：refresh token 哈希、family、sid、sub、过期与使用时间、profile；支持轮换与复用检测。
 - `identity_directory`：预留目录表，当前不写入。
+- `user_avatars`：用户上传的自定义头像，`user_id` 主键外键级联删除，`mime`、`data`（BLOB）、`updated_at`；存在时优先于第三方头像，通过带版本号的 `/media/avatar?v=<updated_at>` 返回。
 
 旧数据迁移（`20261214130709_fine_silver_samurai`）：把旧 `users.qq_open_id` 写入 `oidc_identity_links`（provider `qq`），重建 `users` 为 auth 表结构并保留原 `id`、昵称、头像与创建时间，`updated_at = created_at`，`username = NULL`；已有卡片、卡包、裁切模式与登录握手的用户归属不变。旧 `sessions` 表删除，旧会话 Cookie 失效（需重新登录一次）。迁移期间关闭 SQLite 外键，迁移后重新开启。
 
@@ -63,6 +64,8 @@ QQ 或通行密钥至少开启一种（或开启 `DEV_AUTH`），否则启动失
 | GET | `/api/me` | 当前用户（含 `username`）；未登录 401 |
 | GET | `/api/account/security` | 当前用户名 |
 | PUT | `/api/account/username` | 设置/修改当前账号用户名（唯一，1–40 字符，不含空白）；用于头像右侧展示与 WebAuthn userName |
+| PUT | `/api/account/avatar` | 上传/替换当前账号头像；`{ image: { dataUrl, width, height } }`，头像是 JPEG/PNG/WebP data URL，服务端沿用图片解码校验并写入 `user_avatars` |
+| GET / HEAD | `/media/avatar?v=<updated_at>` | 返回当前登录用户的自定义头像（需登录，私有长缓存 + ETag）；未上传时 404 |
 
 ## 登录方式
 
@@ -86,7 +89,7 @@ QQ 或通行密钥至少开启一种（或开启 `DEV_AUTH`），否则启动失
 - 登录页是一张 `GlassCard`，标题随当前方式变化（「使用 QQ 登录 CardVault」/「使用通行密钥登录 CardVault」），下方用 `GlassTabs` 切换已启用的登录方式（QQ / 通行密钥）；只启用一种时不显示切换条。不再有账密面板。
 - QQ 面板：二维码、状态与刷新按钮不变。通行密钥面板：说明与「使用通行密钥登录」按钮，不支持 WebAuthn 的浏览器禁用并提示。
 - `DEV_AUTH=1` 时显示 `DEV 本地模式` 角标与「开发模式直接进入」按钮，任何方式下都可用。
-- 设置页账号 Card（`.settings-profile`）：头像左侧，头像右侧**只显示用户名**（未设置时回退昵称）；用户名修改与退出登录都收编为账号卡右侧的玻璃图标按钮。退出登录使用 Liquid Glass `GlassDialog`（实色取消 + `GlassButton` 主操作）二次确认。
+- 设置页账号 Card（`.settings-profile`）：头像左侧，头像右侧**只显示用户名**（未设置时回退昵称）；用户名修改与退出登录都收编为账号卡右侧的玻璃图标按钮。点击头像（右下角带小图片角标）选择图片即可更换头像：前端取图片中心正方形并缩为 256px JPEG 后上传，成功后账号卡立即显示新头像；上传失败用 toast 提示，不改变原头像。退出登录使用 Liquid Glass `GlassDialog`（实色取消 + `GlassButton` 主操作）二次确认。
 - 「通行密钥」为独立分组标题，右侧放添加按钮；下方 list card 展示已绑定的多枚通行密钥（名称、添加/最近使用时间、重命名/删除图标按钮）。通行密钥关闭时不显示该分组。
 - 「功能」为分组标题，下方包含主题设置（跟随系统/浅色/深色）与自定义裁切模式入口。
 - 设置页不显示品牌标题与「收藏匣」分组字样。
@@ -107,6 +110,7 @@ QQ 或通行密钥至少开启一种（或开启 `DEV_AUTH`），否则启动失
 - 开发登录/QQ 登录/通行密钥登录后刷新仍保持会话；退出后 `/api/me` 立即 401。
 - refresh Cookie 有效期在永久模式下超过 300 天；删除 `cv_access` 后请求 `/api/me` 会透明续期并重发 Cookie。
 - 设置页可设置用户名并显示在头像右侧（只显示用户名）；用户名修改与退出登录均为账号卡右侧图标按钮，退出登录打开 Liquid Glass 确认弹窗。
+- 点击设置页头像可选择图片上传，刷新后新头像仍在；未登录访问头像接口返回 401；自定义头像不会被 QQ 登录同步的第三方头像覆盖。
 - 同一账号可添加两枚及以上通行密钥并都出现在列表中，注销后可用通行密钥免密登录。
 - 登录页没有账密入口；关闭 QQ 或通行密钥后对应入口隐藏且接口不可用。
 - 腾讯接口不可用时前端显示错误与刷新按钮，不阻塞页面。

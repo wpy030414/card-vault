@@ -21,7 +21,7 @@ import { AUTH_ACCESS_COOKIE, AUTH_REFRESH_COOKIE } from '@cardvault/shared/const
 import { config } from './config.ts'
 import { db } from './db.ts'
 import { HttpError } from './http.ts'
-import { loginAttempts, refreshTokens } from './schema.ts'
+import { loginAttempts, refreshTokens, userAvatars } from './schema.ts'
 
 export interface AuthUser {
   id: string
@@ -44,12 +44,23 @@ function displayName(user: Pick<LocalUser, 'nickname' | 'username'>): string {
   return user.nickname ?? user.username ?? '收藏者'
 }
 
-export function publicUser(user: LocalUser): AuthUser {
+/** 上传过自定义头像时优先返回其带版本号的地址，否则回退第三方头像 */
+async function avatarUrlOf(user: LocalUser): Promise<string | null> {
+  const rows = await db()
+    .select({ updatedAt: userAvatars.updatedAt })
+    .from(userAvatars)
+    .where(eq(userAvatars.userId, user.id))
+    .limit(1)
+  const custom = rows[0]
+  return custom ? `/media/avatar?v=${custom.updatedAt}` : user.avatarUrl
+}
+
+export async function publicUser(user: LocalUser): Promise<AuthUser> {
   return {
     id: user.id,
     username: user.username,
     nickname: displayName(user),
-    avatarUrl: user.avatarUrl,
+    avatarUrl: await avatarUrlOf(user),
   }
 }
 
@@ -135,7 +146,7 @@ export async function getSessionUser(c: Context): Promise<AuthUser | null> {
   const claims = sessionClaimsUser(c)
   if (!claims) return null
   const user = await getAuth().userStore.findById(claims.sub)
-  return user ? publicUser(user) : null
+  return user ? await publicUser(user) : null
 }
 
 export async function requireUser(c: Context): Promise<AuthUser> {
@@ -180,7 +191,7 @@ export async function devLogin(c: Context): Promise<AuthUser> {
   const nickname = (process.env.DEV_USER_NAME ?? '人').slice(0, 40)
   const user = await resolveQqUser({ key: 'dev:local', nickname, avatarUrl: null })
   await createSessionForUser(c, user)
-  return publicUser(user)
+  return await publicUser(user)
 }
 
 /* ────────────────────────── 登录握手 ────────────────────────── */
@@ -362,7 +373,7 @@ export async function pollQqQr(token: string): Promise<QqQrPollResult> {
     const user = await auth.userStore.findById(attempt.userId)
     if (user) {
       const tokens = await auth.sessions.createSession(sessionProfile(user))
-      return { status: 'authorized', user: publicUser(user), tokens }
+      return { status: 'authorized', user: await publicUser(user), tokens }
     }
   }
 
@@ -432,7 +443,7 @@ export async function pollQqQr(token: string): Promise<QqQrPollResult> {
     .set({ status: 'authorized', userId: user.id, qqUin: uin, claimedAt: Date.now() })
     .where(eq(loginAttempts.token, token))
   const tokens = await auth.sessions.createSession(sessionProfile(user))
-  return { status: 'authorized', user: publicUser(user), tokens }
+  return { status: 'authorized', user: await publicUser(user), tokens }
 }
 
 /* ────────────────────────── QQ OAuth ────────────────────────── */

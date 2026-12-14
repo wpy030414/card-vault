@@ -1,3 +1,4 @@
+import type { CropResult } from '@cardvault/shared/types'
 import { detectCardQuad, type DetectionResult, type Point, type Quad } from './detectCard'
 
 export interface PreparedImage {
@@ -44,6 +45,26 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   ctx.drawImage(img, 0, 0, width, height)
   URL.revokeObjectURL(url)
   return { canvas, width, height, previewUrl: canvas.toDataURL('image/jpeg', 0.86) }
+}
+
+const AVATAR_SIZE = 256
+
+/** 头像：取图片中心正方形并缩到 256px，上传为 JPEG */
+export async function prepareAvatar(file: File): Promise<CropResult> {
+  const prepared = await prepareImage(file)
+  const side = Math.min(prepared.width, prepared.height)
+  const sx = (prepared.width - side) / 2
+  const sy = (prepared.height - side) / 2
+  const canvas = document.createElement('canvas')
+  canvas.width = AVATAR_SIZE
+  canvas.height = AVATAR_SIZE
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('当前浏览器不支持 Canvas')
+  ctx.fillStyle = '#fff8f6'
+  ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(prepared.canvas, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE)
+  return { dataUrl: canvas.toDataURL('image/jpeg', 0.9), width: AVATAR_SIZE, height: AVATAR_SIZE }
 }
 
 /** 在缩小的工作图上做边缘检测，返回归一化四角 */

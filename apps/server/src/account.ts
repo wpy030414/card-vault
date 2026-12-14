@@ -2,9 +2,10 @@ import { eq } from 'drizzle-orm'
 import type { Context } from 'hono'
 import type { AccountSecurity, User } from '@cardvault/shared/types'
 import { getAuth, publicUser, requireUser } from './auth.ts'
+import { decodeImage } from './cards.ts'
 import { db } from './db.ts'
 import { HttpError } from './http.ts'
-import { users } from './schema.ts'
+import { users, userAvatars } from './schema.ts'
 
 function validUsername(raw: unknown): string {
   const username = typeof raw === 'string' ? raw.trim() : ''
@@ -40,5 +41,43 @@ export async function updateUsername(c: Context, body: Record<string, unknown>):
   }
   const updated = await auth.userStore.findById(me.id)
   if (!updated) throw new HttpError(401, '尚未登录', 'unauthorized')
-  return publicUser(updated)
+  return await publicUser(updated)
+}
+
+export async function updateAvatar(c: Context, body: Record<string, unknown>): Promise<User> {
+  const me = await requireUser(c)
+  const image = decodeImage(body.image, '头像')
+  const now = Date.now()
+  await db()
+    .insert(userAvatars)
+    .values({ userId: me.id, mime: image.mime, data: image.data, updatedAt: now })
+    .onConflictDoUpdate({
+      target: userAvatars.userId,
+      set: { mime: image.mime, data: image.data, updatedAt: now },
+    })
+  const auth = getAuth()
+  const updated = await auth.userStore.findById(me.id)
+  if (!updated) throw new HttpError(401, '尚未登录', 'unauthorized')
+  return await publicUser(updated)
+}
+
+export interface AvatarImage {
+  mime: string
+  data: Buffer
+  etag: string
+}
+
+export async function getAvatarImage(userId: string): Promise<AvatarImage> {
+  const rows = await db()
+    .select({ mime: userAvatars.mime, data: userAvatars.data, updatedAt: userAvatars.updatedAt })
+    .from(userAvatars)
+    .where(eq(userAvatars.userId, userId))
+    .limit(1)
+  const row = rows[0]
+  if (!row) throw new HttpError(404, '头像不存在', 'not_found')
+  return {
+    mime: row.mime,
+    data: row.data,
+    etag: `"avatar-${userId}-${row.updatedAt}"`,
+  }
 }

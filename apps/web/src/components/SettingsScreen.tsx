@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { User } from '@cardvault/shared/types'
 import { api } from '../api'
+import { prepareAvatar } from '../lib/image'
 import type { ThemeMode } from '../lib/theme'
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import {
@@ -12,7 +13,7 @@ import {
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { AccountSecurityPanel } from './AccountSecurityPanel'
-import { IconChevronRight, IconCrop, IconEdit, IconLogout, IconTheme } from './icons'
+import { IconChevronRight, IconCrop, IconEdit, IconImage, IconLogout, IconTheme } from './icons'
 
 interface SettingsScreenProps {
   user: User
@@ -46,8 +47,27 @@ export function SettingsScreen({
   const [usernameValue, setUsernameValue] = useState('')
   const [usernameError, setUsernameError] = useState('')
   const [usernameBusy, setUsernameBusy] = useState(false)
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const displayName = user.username ?? user.nickname
+
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || avatarBusy) return
+    setAvatarBusy(true)
+    try {
+      const avatar = await prepareAvatar(file)
+      const { user: updated } = await api.updateAvatar(avatar)
+      onUserUpdated(updated)
+      notify('头像已更新')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : '头像更新失败', 'error')
+    } finally {
+      setAvatarBusy(false)
+    }
+  }
 
   const openUsername = () => {
     setUsernameValue(user.username ?? '')
@@ -88,7 +108,28 @@ export function SettingsScreen({
             aria-label="账号"
             data-glass-skip={securityModalOpen || logoutConfirm || usernameOpen ? '' : undefined}
           >
-            <UserAvatar user={user} />
+            <button
+              type="button"
+              className={`settings-avatar-btn${avatarBusy ? ' is-busy' : ''}`}
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={avatarBusy}
+              aria-label="更换头像"
+              aria-busy={avatarBusy}
+              title="更换头像"
+            >
+              <UserAvatar user={user} />
+              <span className="settings-avatar-badge" aria-hidden="true">
+                <IconImage size={11} />
+              </span>
+            </button>
+            <input
+              ref={avatarInputRef}
+              className="visually-hidden"
+              type="file"
+              accept="image/*"
+              tabIndex={-1}
+              onChange={(event) => void handleAvatarChange(event)}
+            />
             <strong className="settings-username" title={displayName}>
               {displayName}
             </strong>

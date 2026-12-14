@@ -12,6 +12,17 @@ export const {
   identityDirectory,
 } = sqliteAuthTables
 
+/** 用户上传的自定义头像：以 BLOB 与用户一对一持久化，覆盖第三方登录头像 */
+export const userAvatars = sqliteTable('user_avatars', {
+  userId: sqliteCol
+    .text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mime: sqliteCol.text('mime').notNull(),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+  updatedAt: sqliteCol.epochMs('updated_at').notNull(),
+})
+
 /** 扫码登录的待确认握手；state 即 token */
 export const loginAttempts = sqliteTable(
   'login_attempts',

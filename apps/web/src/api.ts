@@ -70,6 +70,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ username }),
     }),
+  updateAvatar: (image: CropResult) =>
+    request<{ user: User }>('/api/account/avatar', {
+      method: 'PUT',
+      body: JSON.stringify({ image }),
+    }),
   webauthnAuthOptions: () =>
     request<Record<string, unknown> & { challengeKey: string }>('/api/auth/webauthn/auth/options', {
       method: 'POST',

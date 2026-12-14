@@ -7,7 +7,7 @@ import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { createAuthRoutes, sessionMiddleware } from '@homurajs/auth/hono'
 import { createWebAuthnRoutes } from '@homurajs/auth/webauthn'
-import { getAccountSecurity, updateUsername } from './account.ts'
+import { getAccountSecurity, getAvatarImage, updateAvatar, updateUsername } from './account.ts'
 import {
   cleanupExpiredRefreshTokens,
   createLoginAttempt,
@@ -262,6 +262,14 @@ app.put('/api/account/username', async (c) => {
   })
 })
 
+app.put('/api/account/avatar', async (c) => {
+  const body = await readJson(c)
+  if (!body || typeof body !== 'object') throw new HttpError(400, '请求体格式错误', 'invalid_body')
+  return sendJson(c, 200, {
+    user: await updateAvatar(c, body as Record<string, unknown>),
+  })
+})
+
 app.get('/api/cards', async (c) => {
   const user = await requireUser(c)
   const packId = c.req.query('packId')
@@ -353,6 +361,22 @@ app.delete('/api/crop-presets/:id', async (c) => {
 app.all('/api/*', (c) => sendJson(c, 404, { error: '接口不存在', code: 'not_found' }))
 
 /* ────────────────────────── 图片 ────────────────────────── */
+
+app.on(['GET', 'HEAD'], '/media/avatar', async (c) => {
+  const user = await requireUser(c)
+  const image = await getAvatarImage(user.id)
+  if (c.req.header('if-none-match') === image.etag) {
+    return c.body(null, 304, { ETag: image.etag })
+  }
+  const headers = {
+    'Content-Type': image.mime,
+    'Content-Length': String(image.data.byteLength),
+    'Cache-Control': 'private, max-age=31536000, immutable',
+    ETag: image.etag,
+  }
+  if (c.req.method === 'HEAD') return c.body(null, 200, headers)
+  return c.body(new Uint8Array(image.data), 200, headers)
+})
 
 app.on(['GET', 'HEAD'], '/media/:id/:face', async (c) => {
   const id = c.req.param('id')
