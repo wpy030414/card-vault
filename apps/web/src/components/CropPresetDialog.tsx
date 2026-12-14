@@ -2,6 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CropPreset, CropQuad } from '@cardvault/shared/types'
 import type { Quad } from '../lib/detectCard'
 import { prepareImage, type PreparedImage } from '../lib/image'
+import { GlassButton } from '@/components/liquid-glass'
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { CropEditor } from './CropEditor'
 import { IconChevronLeft, IconClose, IconCrop, IconImage, IconPlus, IconTrash } from './icons'
 
@@ -30,7 +40,6 @@ export function CropPresetDialog({
   const [pendingDelete, setPendingDelete] = useState<CropPreset | null>(null)
   const [deleting, setDeleting] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
-  const nameInput = useRef<HTMLInputElement>(null)
 
   const resetCreate = useCallback(() => {
     setPrepared(null)
@@ -86,7 +95,7 @@ export function CropPresetDialog({
     const trimmed = name.trim()
     if (!trimmed) {
       setError('先给这个模式起一个名字')
-      nameInput.current?.focus()
+      document.getElementById('preset-name')?.focus()
       return
     }
     setError('')
@@ -105,9 +114,9 @@ export function CropPresetDialog({
     try {
       await onDelete(pendingDelete)
       notify(`已删除裁切模式「${pendingDelete.name}」`)
-      setPendingDelete(null)
     } catch (err) {
       notify(err instanceof Error ? err.message : '删除失败', 'error')
+      throw err
     } finally {
       setDeleting(false)
     }
@@ -119,7 +128,7 @@ export function CropPresetDialog({
       onClick={(event) => event.target === event.currentTarget && !pendingDelete && requestClose()}
     >
       <section
-        className="sheet panel corner-flourish preset-sheet"
+        className="sheet panel preset-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="自定义裁切模式"
@@ -135,14 +144,26 @@ export function CropPresetDialog({
           </div>
           <div className="sheet-head-actions">
             {view === 'create' ? (
-              <button type="button" className="btn btn-ghost preset-head-btn" onClick={goList}>
-                <IconChevronLeft size={14} />
+              <GlassButton
+                material="tinted"
+                size="md"
+                icon={<IconChevronLeft size={15} />}
+                iconPosition="start"
+                className="bg-white/70 text-ink"
+                onClick={goList}
+              >
                 返回列表
-              </button>
+              </GlassButton>
             ) : null}
-            <button type="button" className="icon-btn" onClick={requestClose} aria-label="关闭">
+            <GlassButton
+              material="tinted"
+              size="md"
+              className="icon-btn w-10 !px-0 bg-white/70 text-ink"
+              onClick={requestClose}
+              aria-label="关闭"
+            >
               <IconClose size={17} />
-            </button>
+            </GlassButton>
           </div>
         </header>
 
@@ -151,7 +172,7 @@ export function CropPresetDialog({
             presets.length === 0 ? (
               <div className="preset-empty">
                 <span className="preset-empty-mark">
-                  <IconCrop size={30} />
+                  <IconCrop size={28} />
                 </span>
                 <p>还没有自定义裁切模式</p>
                 <span>
@@ -169,15 +190,16 @@ export function CropPresetDialog({
                         {quadSummary(preset.quad)} · 保存于 {formatSavedAt(preset.createdAt)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className="icon-btn preset-delete"
+                    <GlassButton
+                      material="tinted"
+                      size="md"
+                      className="preset-delete w-10 !px-0 bg-white/65 text-danger"
                       onClick={() => setPendingDelete(preset)}
                       aria-label={`删除模式 ${preset.name}`}
                       title="删除模式"
                     >
-                      <IconTrash size={15} />
-                    </button>
+                      <IconTrash size={16} />
+                    </GlassButton>
                   </div>
                 ))}
               </div>
@@ -189,15 +211,18 @@ export function CropPresetDialog({
                   模式名称
                   <em>{Array.from(name).length}/24</em>
                 </label>
-                <input
+                <GlassInput
                   id="preset-name"
-                  ref={nameInput}
                   value={name}
                   maxLength={24}
                   placeholder="例如：深色桌面 · 左上斜放"
                   autoComplete="off"
-                  onChange={(event) => {
-                    setName(event.target.value)
+                  size="lg"
+                  material="tinted"
+                  className="w-full bg-white/70 text-ink"
+                  clearLabel="清空"
+                  onValueChange={(next) => {
+                    setName(next)
                     setError('')
                   }}
                 />
@@ -261,49 +286,46 @@ export function CropPresetDialog({
               {presets.length} / 60 · 只保存四角落点，不保存照片本身
             </span>
             <div className="sheet-foot-right">
-              <button type="button" className="btn btn-gold" onClick={openCreate}>
-                <IconPlus size={14} />
+              <GlassButton
+                material="tinted"
+                size="lg"
+                icon={<IconPlus size={17} />}
+                iconPosition="start"
+                className="bg-rose-deep text-white"
+                onClick={openCreate}
+              >
                 新建模式
-              </button>
+              </GlassButton>
             </div>
           </footer>
         ) : null}
       </section>
 
-      {pendingDelete ? (
-        <>
-          <div className="confirm-scrim" onClick={() => setPendingDelete(null)} />
-          <div
-            className="confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="删除裁切模式"
-          >
-            <h3>删除这个模式？</h3>
-            <p className="confirm-dialog-text">
-              「{pendingDelete.name}」的四角落点会被移除，已经收入的卡片不受影响。
-            </p>
-            <div className="confirm-dialog-actions">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                autoFocus
-                onClick={() => setPendingDelete(null)}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => void confirmDelete()}
-                disabled={deleting}
-              >
-                {deleting ? '删除中…' : '确认删除'}
-              </button>
-            </div>
-          </div>
-        </>
-      ) : null}
+      <GlassDialog
+        alert
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+      >
+        <GlassDialogContent>
+          <GlassDialogTitle>删除这个模式？</GlassDialogTitle>
+          <GlassDialogDescription>
+            「{pendingDelete?.name}」的四角落点会被移除，已经收入的卡片不受影响。
+          </GlassDialogDescription>
+          <GlassDialogFooter>
+            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose
+              variant="solid"
+              className="dialog-primary"
+              disabled={deleting}
+              action={() => confirmDelete()}
+            >
+              {deleting ? '删除中…' : '确认删除'}
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
     </div>
   )
 }

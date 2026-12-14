@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CardMeta, CardOrigin } from '@cardvault/shared/types'
 import { clamp } from '../lib/format'
+import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { IconCardBack, IconPlus } from './icons'
 
 type Mode = 'idle' | 'dragging' | 'inertia' | 'snapping'
@@ -507,28 +508,39 @@ export function RingStage({
 
         {cards.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-plaque">
+            <GlassCard
+              className="empty-plaque relative w-[min(400px,100%)] rounded-[32px] px-8 py-9"
+              tint={0.84}
+            >
               <div className="empty-icon" aria-hidden="true">
                 <svg
-                  width="34"
-                  height="34"
+                  width="30"
+                  height="30"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.2"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
                 >
-                  <rect x="3.5" y="3.5" width="17" height="17" rx="2" strokeDasharray="3 3" />
-                  <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+                  <rect x="3.5" y="3.5" width="17" height="17" rx="3" strokeDasharray="3 3" />
+                  <path d="M12 8v8M8 12h8" />
                 </svg>
               </div>
               <h2 className="empty-title">匣中尚无藏品</h2>
               <p className="empty-text">
                 收入第一张卡片吧。可以只拍正面，也可以正反两面一起收进来。
               </p>
-              <button type="button" className="btn btn-gold" onClick={onOpenUpload}>
-                <IconPlus size={15} /> 收录第一张卡
-              </button>
-            </div>
+              <GlassButton
+                material="tinted"
+                size="lg"
+                icon={<IconPlus size={17} />}
+                iconPosition="start"
+                className="bg-rose-deep text-white"
+                onClick={onOpenUpload}
+              >
+                收录第一张卡
+              </GlassButton>
+            </GlassCard>
           </div>
         ) : (
           <div className="ring-progress">

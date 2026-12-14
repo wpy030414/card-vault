@@ -2,6 +2,23 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CardMeta, CardOrigin } from '@cardvault/shared/types'
 import { formatDate } from '../lib/format'
 import { useMotionSensors, type TiltVector } from '../hooks/useShake'
+import { GlassButton } from '@/components/liquid-glass'
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu'
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { HoloToggle } from './HoloToggle'
 import { IconCardBack, IconClose, IconEdit, IconMore, IconTrash } from './icons'
 
@@ -130,7 +147,7 @@ export function ExamineView({ card, origin, onClose, onEdit, onDelete }: Examine
         close()
         return
       }
-      if (editing || confirmDelete) return
+      if (editing || confirmDelete || menuOpen) return
       if (event.key.toLowerCase() === 'f') flip()
       else if (event.key.toLowerCase() === 'h') triggerHolo()
     }
@@ -236,49 +253,39 @@ export function ExamineView({ card, origin, onClose, onEdit, onDelete }: Examine
       <div className="examine-backdrop" />
 
       <div className="examine-tools">
-        <button
-          type="button"
-          className="examine-menu-btn"
-          aria-label="卡片菜单"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((value) => !value)}
-        >
-          <IconMore size={19} />
-        </button>
-        {menuOpen ? (
-          <>
-            <button
-              type="button"
-              className="examine-menu-scrim"
-              aria-label="关闭菜单"
-              onClick={() => setMenuOpen(false)}
-            />
-            <div className="examine-menu" role="menu">
-              <button type="button" role="menuitem" onClick={openEdit}>
-                <IconEdit size={15} />
-                编辑
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="is-danger"
-                onClick={() => {
-                  setMenuOpen(false)
-                  setConfirmDelete(true)
-                }}
-              >
-                <IconTrash size={15} />
-                删除
-              </button>
-            </div>
-          </>
-        ) : null}
+        <GlassDropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <GlassDropdownMenuTrigger aria-label="卡片菜单" className="examine-menu-btn w-10 !px-0">
+            <IconMore size={19} />
+          </GlassDropdownMenuTrigger>
+          <GlassDropdownMenuContent align="start">
+            <GlassDropdownMenuItem onSelect={openEdit}>
+              <IconEdit size={16} />
+              编辑
+            </GlassDropdownMenuItem>
+            <GlassDropdownMenuSeparator />
+            <GlassDropdownMenuItem
+              destructive
+              onSelect={() => {
+                setMenuOpen(false)
+                setConfirmDelete(true)
+              }}
+            >
+              <IconTrash size={16} />
+              删除
+            </GlassDropdownMenuItem>
+          </GlassDropdownMenuContent>
+        </GlassDropdownMenu>
       </div>
 
-      <button type="button" className="examine-close" onClick={close} aria-label="关闭端详">
+      <GlassButton
+        material="clear"
+        size="md"
+        className="examine-close w-10 !px-0"
+        onClick={close}
+        aria-label="关闭端详"
+      >
         <IconClose size={19} />
-      </button>
+      </GlassButton>
 
       <div className="examine-stage" onPointerMove={handleMove} onPointerLeave={resetTilt}>
         <div className="examine-card-anchor" ref={anchorRef}>
@@ -354,71 +361,88 @@ export function ExamineView({ card, origin, onClose, onEdit, onDelete }: Examine
         </div>
 
         <div className="examine-meta">
-          <span className="examine-side-label">
-            {flipped ? '背面' : card.back ? '正面 · 轻点翻面' : '正面'}
-          </span>
           <h2 className="examine-title">{card.title}</h2>
           <p className="examine-date">{formatDate(card.cardDate)}</p>
         </div>
       </div>
 
-      {confirmDelete ? (
-        <>
-          <div className="examine-dialog-scrim" onClick={() => setConfirmDelete(false)} />
-          <div className="examine-dialog" role="alertdialog" aria-label="删除卡片">
-            <h3>删除这张卡？</h3>
-            <p className="examine-dialog-text">删除后无法恢复。</p>
-            <div className="examine-dialog-actions">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setConfirmDelete(false)}
-              >
-                取消
-              </button>
-              <button type="button" className="btn btn-danger" onClick={handleDelete}>
-                确认删除
-              </button>
-            </div>
-          </div>
-        </>
-      ) : null}
+      <GlassDialog alert open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <GlassDialogContent>
+          <GlassDialogTitle>删除这张卡？</GlassDialogTitle>
+          <GlassDialogDescription>删除后无法恢复。</GlassDialogDescription>
+          <GlassDialogFooter>
+            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose variant="solid" className="dialog-primary" onClick={handleDelete}>
+              确认删除
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
 
-      {editing ? (
-        <>
-          <div className="examine-dialog-scrim" onClick={() => setEditing(false)} />
-          <form className="examine-dialog" onSubmit={saveEdit} role="dialog" aria-label="编辑卡片">
-            <h3>编辑卡片</h3>
-            <label>
-              标题
-              <input
+      <GlassDialog
+        open={editing}
+        onOpenChange={(open) => {
+          if (!open) setEditing(false)
+        }}
+      >
+        <GlassDialogContent>
+          <GlassDialogTitle>编辑卡片</GlassDialogTitle>
+          <form className="examine-edit-form" onSubmit={saveEdit}>
+            <div className="examine-edit-field">
+              <label htmlFor="edit-title">标题</label>
+              <GlassInput
+                id="edit-title"
                 value={editTitle}
                 maxLength={60}
-                autoFocus
-                onChange={(event) => setEditTitle(event.target.value)}
+                autoComplete="off"
+                size="lg"
+                material="tinted"
+                className="w-full bg-white/70 text-ink"
+                clearLabel="清空"
+                onValueChange={(next) => setEditTitle(next)}
               />
-            </label>
-            <label>
-              日期
-              <input
+            </div>
+            <div className="examine-edit-field">
+              <label htmlFor="edit-date">日期</label>
+              <GlassInput
+                id="edit-date"
                 type="date"
                 value={editDate}
-                onChange={(event) => setEditDate(event.target.value)}
+                size="lg"
+                material="tinted"
+                className="w-full bg-white/70 text-ink"
+                clearable={false}
+                onValueChange={(next) => setEditDate(next)}
               />
-            </label>
-            <HoloToggle checked={editHolo} onChange={setEditHolo} />
-            {editError ? <p className="examine-edit-error">{editError}</p> : null}
-            <div className="examine-dialog-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>
-                取消
-              </button>
-              <button type="submit" className="btn btn-gold" disabled={editSaving}>
-                {editSaving ? '保存中…' : '保存'}
-              </button>
             </div>
+            <HoloToggle checked={editHolo} onChange={setEditHolo} />
+            {editError ? (
+              <p className="examine-edit-error" role="alert">
+                {editError}
+              </p>
+            ) : null}
+            <GlassDialogFooter>
+              <GlassButton
+                size="lg"
+                material="tinted"
+                className="bg-white/70 text-ink"
+                onClick={() => setEditing(false)}
+              >
+                取消
+              </GlassButton>
+              <GlassButton
+                size="lg"
+                type="submit"
+                material="tinted"
+                className="dialog-primary bg-rose-deep text-white"
+                disabled={editSaving}
+              >
+                {editSaving ? '保存中…' : '保存'}
+              </GlassButton>
+            </GlassDialogFooter>
           </form>
-        </>
-      ) : null}
+        </GlassDialogContent>
+      </GlassDialog>
     </div>
   )
 }

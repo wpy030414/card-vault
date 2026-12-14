@@ -24,6 +24,8 @@ Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack �
 
 构建与检查由 vp（Vite+）统一驱动：前端 `vp dev` / `vp build`，服务端 `vp pack`（tsdown，ESM，`dist/index.js`），`vp check` 一次完成格式化、lint 与类型检查。`@cardvault/shared` 以 TS 源码直引，并由 `deps.alwaysBundle` 的正则匹配把 `@cardvault/shared/*` 全部内联，生产 bundle 自包含；`pnpm-workspace.yaml` 的 catalog 把 `vite` 固定到 `@voidzero-dev/vite-plus-core`，保证 `@vitejs/plugin-react` 的 peer 解析一致。
 
+前端样式由 Tailwind CSS v4（`@tailwindcss/vite`）与 Liquid Glass 控件层组成：`apps/web/src/components/liquid-glass/` 原样复制上游组件，行为来自 `@ui-sdk/core` 与 `@ui-sdk/react`；`styles/tailwind.css` 定义主题 token，各模块 CSS 负责面板、手牌环、裁切与端详布局。玻璃只用于控件与对话框/内容卡，面板保持普通底色（见 D21）。
+
 ## 2. 数据模型
 
 | 表 | 关键字段 | 说明 |

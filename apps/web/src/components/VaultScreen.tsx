@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { CardMeta, CardOrigin, User } from '@cardvault/shared/types'
 import { RingStage } from './RingStage'
-import { IconCrop, IconLogout, IconMore, IconPlus } from './icons'
+import { GlassButton } from '@/components/liquid-glass'
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog'
+import { IconCrop, IconLogout, IconMore, IconVault } from './icons'
 
 interface VaultScreenProps {
   user: User
@@ -29,14 +38,7 @@ export function VaultScreen({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (isExamining) return
-      if (menuOpen) {
-        if (event.key === 'Escape') {
-          if (logoutConfirm) setLogoutConfirm(false)
-          else setMenuOpen(false)
-        }
-        return
-      }
+      if (isExamining || menuOpen || logoutConfirm) return
       const target = event.target as HTMLElement | null
       if (
         target &&
@@ -52,30 +54,28 @@ export function VaultScreen({
     return () => window.removeEventListener('keydown', handler)
   }, [isExamining, logoutConfirm, menuOpen, onOpenUpload])
 
-  const closeMenu = () => {
-    setMenuOpen(false)
-    setLogoutConfirm(false)
-  }
-
   return (
     <div className={`vault${isExamining ? ' is-examining' : ''}`}>
       <header className="vault-topbar">
         <div className="vault-brand">
+          <span className="vault-brand-mark" aria-hidden="true">
+            <IconVault size={19} />
+          </span>
           <span className="vault-brand-name">CardVault</span>
         </div>
 
         <div className="user-chip">
           <UserAvatar user={user} />
           {user.nickname !== '人' ? <span className="user-name">{user.nickname}</span> : null}
-          <button
-            type="button"
-            className="icon-btn"
+          <GlassButton
+            material="clear"
+            size="md"
+            className="icon-btn w-10 !px-0"
             onClick={() => setMenuOpen(true)}
-            title="菜单"
             aria-label="收藏匣菜单"
           >
-            <IconMore size={15} />
-          </button>
+            <IconMore size={18} />
+          </GlassButton>
         </div>
       </header>
 
@@ -88,89 +88,81 @@ export function VaultScreen({
       />
 
       {cards.length > 0 ? (
-        <button
-          type="button"
-          className="add-fab"
+        <GlassButton
+          material="tinted"
+          size="lg"
+          className="add-fab w-12 !px-0 bg-rose-deep text-white"
           onClick={onOpenUpload}
           aria-label="收录新卡"
           title="收录新卡"
         >
-          <IconPlus size={22} />
-        </button>
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </GlassButton>
       ) : null}
 
-      {menuOpen ? (
-        <>
-          <div className="confirm-scrim" onClick={closeMenu} />
-          {logoutConfirm ? (
-            <div
-              className="confirm-dialog"
-              role="alertdialog"
-              aria-modal="true"
-              aria-label="退出登录"
+      <GlassDialog open={menuOpen} onOpenChange={setMenuOpen}>
+        <GlassDialogContent>
+          <GlassDialogTitle>收藏匣</GlassDialogTitle>
+          <div className="vault-menu-list">
+            <GlassButton
+              material="tinted"
+              size="lg"
+              icon={<IconCrop size={17} />}
+              iconPosition="start"
+              className="vault-menu-btn w-full bg-white/70 text-ink"
+              onClick={() => {
+                setMenuOpen(false)
+                onOpenCropPresets()
+              }}
             >
-              <h3>要离开收藏匣吗？</h3>
-              <p className="confirm-dialog-text">
-                退出后需要重新扫码才能回来，匣里的卡片不会有任何变化。
-              </p>
-              <div className="confirm-dialog-actions">
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  autoFocus
-                  onClick={() => setLogoutConfirm(false)}
-                >
-                  取消
-                </button>
-                <button type="button" className="btn btn-danger" onClick={onLogout}>
-                  退出登录
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div
-              className="confirm-dialog vault-menu-dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-label="收藏匣菜单"
+              自定义裁切模式
+            </GlassButton>
+            <div className="vault-menu-divider" aria-hidden="true" />
+            <GlassButton
+              material="tinted"
+              size="lg"
+              icon={<IconLogout size={17} />}
+              iconPosition="start"
+              className="vault-menu-btn w-full bg-white/60 text-danger"
+              onClick={() => {
+                setMenuOpen(false)
+                setLogoutConfirm(true)
+              }}
             >
-              <h3>收藏匣</h3>
-              <div className="vault-menu-list">
-                <button
-                  type="button"
-                  className="vault-menu-item"
-                  onClick={() => {
-                    closeMenu()
-                    onOpenCropPresets()
-                  }}
-                >
-                  <IconCrop size={16} />
-                  <span>
-                    <strong>自定义裁切模式</strong>
-                    <em>保存四角落点，同类照片一键套用</em>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="vault-menu-item"
-                  onClick={() => setLogoutConfirm(true)}
-                >
-                  <IconLogout size={16} />
-                  <span>
-                    <strong>退出登录</strong>
-                    <em>服务端上的藏品不受影响</em>
-                  </span>
-                </button>
-              </div>
-              <div className="confirm-dialog-actions">
-                <button type="button" className="btn btn-ghost" onClick={closeMenu}>
-                  关闭
-                </button>
-              </div>
-            </div>
-          )}
-        </>
-      ) : null}
+              退出登录
+            </GlassButton>
+          </div>
+          <GlassDialogFooter>
+            <GlassDialogClose>关闭</GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      <GlassDialog alert open={logoutConfirm} onOpenChange={setLogoutConfirm}>
+        <GlassDialogContent>
+          <GlassDialogTitle>要离开收藏匣吗？</GlassDialogTitle>
+          <GlassDialogDescription>
+            退出后需要重新扫码才能回来，匣里的卡片不会有任何变化。
+          </GlassDialogDescription>
+          <GlassDialogFooter>
+            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose variant="solid" className="dialog-primary" onClick={onLogout}>
+              退出登录
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
     </div>
   )
 }

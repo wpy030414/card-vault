@@ -21,7 +21,7 @@ CardVault 是一个只属于自己的卡牌收藏匣：用 QQ 扫码开门，把
 | 层 | 选择 |
 | --- | --- |
 | 前端 | Vite 8（Rolldown）+ React 19 + TypeScript |
-| 样式 | 原生 CSS，暖粉拟物主题，3D 翻面与 CSS 变量驱动的彩光 |
+| 样式 | Tailwind CSS v4 + Liquid Glass 控件层，暖粉主题，3D 翻面与 CSS 变量驱动的彩光 |
 | 后端 | Hono + `@hono/node-server`，开发时 Node 直接运行 TypeScript，生产用 vp pack 打包 |
 | 数据 | `@homurajs/db` + Drizzle ORM + `node:sqlite` |
 | 登录 | 腾讯网页 QQ 扫码（ptlogin2），服务端持有 `qrsig` 轮询 |

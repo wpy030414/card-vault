@@ -4,6 +4,8 @@ import type { Quad } from '../lib/detectCard'
 import { prepareImage, type PreparedImage } from '../lib/image'
 import { todayIso } from '../lib/format'
 import type { CardMeta, CropPreset, CropResult } from '@cardvault/shared/types'
+import { GlassButton, GlassTabs } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { CropEditor } from './CropEditor'
 import { HoloToggle } from './HoloToggle'
 import {
@@ -30,6 +32,12 @@ const STEP_META: Record<Step, { title: string; sub: string; index: number }> = {
   crop: { title: '拉正卡面', sub: '自动寻找卡片边缘 · 可套用自定义模式', index: 1 },
   details: { title: '题名入匣', sub: '写下一个名字与一段日期', index: 2 },
 }
+
+const STEP_OPTIONS = [
+  { value: 'pick', label: '选图' },
+  { value: 'crop', label: '裁切' },
+  { value: 'details', label: '题名' },
+]
 
 export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDialogProps) {
   const [step, setStep] = useState<Step>('pick')
@@ -117,6 +125,21 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
     setStep('crop')
   }
 
+  const handleStepChange = (value: string) => {
+    const next = value as Step
+    if (next === 'pick') {
+      setStep('pick')
+      return
+    }
+    if (next === 'crop') {
+      if (!front) return
+      if (frontCrop && back && backCrop) setCropSide('back')
+      setStep('crop')
+      return
+    }
+    if (frontCrop) setStep('details')
+  }
+
   const handleCrop = (crop: CropResult, quad: Quad) => {
     if (cropSide === 'front') {
       setFrontCrop(crop)
@@ -172,32 +195,31 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
       className="sheet-backdrop"
       onClick={(event) => event.target === event.currentTarget && requestClose()}
     >
-      <section
-        className="sheet panel corner-flourish"
-        aria-modal="true"
-        role="dialog"
-        aria-label="收录新卡"
-      >
+      <section className="sheet panel" aria-modal="true" role="dialog" aria-label="收录新卡">
         <header className="sheet-head">
           <div className="sheet-heading">
             <span className="sheet-title">{meta.title}</span>
             <span className="sheet-sub">{meta.sub}</span>
           </div>
           <div className="sheet-head-actions">
-            <div className="step-pills" aria-hidden="true">
-              {(['pick', 'crop', 'details'] as Step[]).map((item, index) => (
-                <span
-                  key={item}
-                  className={`step-pill${index === meta.index ? ' is-active' : ''}${index < meta.index ? ' is-done' : ''}`}
-                >
-                  <i>{index + 1}</i>
-                  {item === 'pick' ? '选图' : item === 'crop' ? '裁切' : '题名'}
-                </span>
-              ))}
+            <div className="step-pills">
+              <GlassTabs
+                aria-label="收录步骤"
+                size="md"
+                value={step}
+                onValueChange={handleStepChange}
+                options={STEP_OPTIONS}
+              />
             </div>
-            <button type="button" className="icon-btn" onClick={requestClose} aria-label="关闭">
+            <GlassButton
+              material="tinted"
+              size="md"
+              className="icon-btn w-10 !px-0 bg-white/70 text-ink"
+              onClick={requestClose}
+              aria-label="关闭"
+            >
               <IconClose size={17} />
-            </button>
+            </GlassButton>
           </div>
         </header>
 
@@ -323,16 +345,20 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
                     卡片题名
                     <em>{Array.from(title).length}/60</em>
                   </label>
-                  <input
+                  <GlassInput
                     id="card-title"
                     value={title}
                     maxLength={60}
                     placeholder="例如：初版青眼白龙"
-                    onChange={(event) => {
-                      setTitle(event.target.value)
+                    autoComplete="off"
+                    size="lg"
+                    material="tinted"
+                    className="w-full bg-white/70 text-ink"
+                    clearLabel="清空"
+                    onValueChange={(next) => {
+                      setTitle(next)
                       setError('')
                     }}
-                    autoComplete="off"
                   />
                 </div>
 
@@ -341,22 +367,22 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
                     日期
                     <em>收录或发行的日子</em>
                   </label>
-                  <input
+                  <GlassInput
                     id="card-date"
                     type="date"
                     value={date}
-                    onChange={(event) => {
-                      setDate(event.target.value)
+                    size="lg"
+                    material="tinted"
+                    className="w-full bg-white/70 text-ink"
+                    clearable={false}
+                    onValueChange={(next) => {
+                      setDate(next)
                       setError('')
                     }}
                   />
                 </div>
 
                 <HoloToggle checked={holo} onChange={setHolo} />
-
-                <p className="details-note">
-                  收录后，这张卡会出现在圆环里。轻点停驻，上滑即可端详；有背面的卡可以轻点翻面，晃动手机还能看见彩光。
-                </p>
 
                 {error ? (
                   <p className="field-error" role="alert">
@@ -377,38 +403,44 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
             </span>
             <div className="sheet-foot-right">
               {step === 'details' ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost"
+                <GlassButton
+                  material="tinted"
+                  size="lg"
+                  icon={<IconChevronLeft size={16} />}
+                  iconPosition="start"
+                  className="bg-white/70 text-ink"
                   onClick={() => {
                     setStep('crop')
                     setCropSide(back && backCrop ? 'back' : 'front')
                   }}
                 >
-                  <IconChevronLeft size={15} />
                   上一步
-                </button>
+                </GlassButton>
               ) : null}
               {step === 'pick' ? (
-                <button
-                  type="button"
-                  className="btn btn-gold"
+                <GlassButton
+                  material="tinted"
+                  size="lg"
+                  icon={<IconChevronRight size={16} />}
+                  iconPosition="end"
+                  className="bg-rose-deep text-white"
                   onClick={startCrop}
                   disabled={!front || loadingSlot !== null}
                 >
                   开始裁切
-                  <IconChevronRight size={15} />
-                </button>
+                </GlassButton>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn-gold"
+                <GlassButton
+                  material="tinted"
+                  size="lg"
+                  icon={<IconUpload size={16} />}
+                  iconPosition="start"
+                  className="bg-rose-deep text-white"
                   onClick={() => void save()}
                   disabled={saving}
                 >
-                  <IconUpload size={15} />
                   {saving ? '正在收入匣中…' : '收入匣中'}
-                </button>
+                </GlassButton>
               )}
             </div>
           </footer>

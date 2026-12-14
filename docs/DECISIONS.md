@@ -86,3 +86,11 @@ E2E 使用真实构建、真实 Node 服务、真实 SQLite 与合成卡面照�
 ## D20. 后端迁移到 Hono（取代 D2）
 
 node-app-starter 的 monorepo 默认后端是 Hono，用户也明确要求按指南采用。迁移只替换 HTTP 层：路由、路径参数、查询参数、错误处理与静态资源由 Hono 组织，`@hono/node-server` 的 `serve` 负责监听；`HttpError` 通过 `app.onError` 统一映射为原样的 JSON 错误体。认证、限流、卡面解码、SQLite 与迁移逻辑不动，业务接口、Cookie、状态码与 E2E 契约全部保持，14 项 E2E 在迁移后仍通过。`node:http` 只保留 `clientError` 兜底与 `Server` 类型。这样既满足指南的框架默认值，也不改变 D3/D4/D5 等存储与交互决策。
+
+## D21. Liquid Glass 控件层与 Tailwind CSS v4
+
+页面交互控件统一改用 Liquid Glass（React 19 + Tailwind CSS v4），组件从上游 `bilalgursen/liquid-glass` 原样复制到 `apps/web/src/components/liquid-glass/`，不重写引擎或着色器，也不改动组件源码；通过 `@ui-sdk/core`、`@ui-sdk/react` 提供按钮、菜单、对话框与输入框行为。定制只走文档暴露的 `className`、`bg-*`、`text-*`、`tint`、`material` 等 props。为避免上游文件被改写，根目录 `vite.config.ts` 的 fmt 与 lint 均排除 `**/components/liquid-glass/**`。
+
+分工保持「玻璃给控件，不进面板」：登录二维码卡、空匣提示等少数内容卡用 `GlassCard`；上传与裁切模式面板保持普通 `.panel`；弹窗用 `GlassDialog`，菜单用 `GlassDropdownMenu`；输入框、分段步骤条、镀层开关分别用 `GlassInput`、`GlassTabs`、`Switch`。平铺在浅色面板上的控件用 `material="tinted"` 加 `bg-*`，避免透明玻璃在单色底上变成灰色药丸；同一行控件各取同一 `size`，独立玻璃按钮间距不小于 8px。主操作统一用暖玫瑰色（`bg-rose-deep`、`.dialog-primary`），其余操作为玻璃次级按钮；菜单、关闭、删除等纯图标动作配 `aria-label`。
+
+D11 的暖粉配色与收藏氛围保留，但底色改为更清晰的暖橙/玫瑰/奶油径向渐变，让透明玻璃有颜色可折射；排版按设计规范收敛为 PingFang（界面与标题）与 JetBrains Mono（进度、日期等数据），不再用宋体做展示标题；元信息字号不低于 12px，减少说明性小字，层级交给字号、字重与留白。

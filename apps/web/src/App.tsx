@@ -5,6 +5,7 @@ import { ExamineView } from './components/ExamineView'
 import { LoginScreen } from './components/LoginScreen'
 import { UploadDialog } from './components/UploadDialog'
 import { VaultScreen } from './components/VaultScreen'
+import { GlassCard } from './components/liquid-glass'
 import { IconVault } from './components/icons'
 import type { CardMeta, CardOrigin, CropPreset, CropQuad, User } from '@cardvault/shared/types'
 
@@ -269,7 +270,9 @@ function ToastView({ toast }: { toast: Toast | null }) {
   if (!toast) return null
   return (
     <div className="toast" data-kind={toast.kind} key={toast.id} role="status">
-      {toast.message}
+      <GlassCard className="toast-card relative rounded-full px-5 py-2.5" tint={0.78} blur={10}>
+        <span className="toast-text">{toast.message}</span>
+      </GlassCard>
     </div>
   )
 }

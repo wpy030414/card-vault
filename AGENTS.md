@@ -18,7 +18,7 @@ CardVault 是单用户、单页的私人卡牌收藏应用：QQ 扫码登录后�
 - 提交前至少运行 `pnpm check`；涉及交互、接口或持久化的改动需跑 `pnpm test:e2e`。
 - E2E 使用独立端口 4318 与 `.e2e-data` 数据目录；本地调试使用 `DATA_DIR` 指向的项目内 `data/`，两者都不要提交。
 - `DEV_AUTH=1` 只允许出现在本地环境；生产部署保持为空。
-- 新增依赖前先评估是否必要：后端使用 Hono + `@hono/node-server`，不要引入 Express、Fastify、Nest 等平行框架；前端运行时只保留 React 与数据库相关依赖，构建/检查统一交给 vp（Vite+），不要另引 tsup、prettier、eslint 等平行工具。
+- 新增依赖前先评估是否必要：后端使用 Hono + `@hono/node-server`，不要引入 Express、Fastify、Nest 等平行框架；前端运行时只保留 React、数据库相关依赖，以及 Liquid Glass 组件所需的 `@ui-sdk/core`、`@ui-sdk/react`，构建/检查统一交给 vp（Vite+），不要另引 tsup、prettier、eslint 等平行工具。Liquid Glass 组件放在 `apps/web/src/components/liquid-glass/`，按上游原样复制，不手改组件源码；样式使用 Tailwind CSS v4（`tailwindcss`、`@tailwindcss/vite`）。
 
 ## 目录速查
 - `apps/server/src/` — HTTP 入口、路由、QQ 扫码认证、卡片接口、SQLite 连接与 schema

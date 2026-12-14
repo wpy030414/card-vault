@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import type { AuthConfig, User } from '@cardvault/shared/types'
+import { GlassButton, GlassCard } from '@/components/liquid-glass'
+import { IconQQ } from './icons'
 
 type Phase = 'loading' | 'ready' | 'scanned' | 'expired' | 'error'
 
@@ -61,14 +63,21 @@ export function LoginScreen({
       </div>
 
       <div className="login-single">
-        {configError ? (
-          <div className="qr-card">
-            <p className="qr-title">匣门暂未开启</p>
-            <p className="qr-notice">{configError}，请确认 API 服务已启动。</p>
-          </div>
-        ) : (
-          <QrLoginPanel config={config} onAuthed={onAuthed} notice={notice} />
-        )}
+        <GlassCard className="qr-card relative rounded-[32px] px-7 pt-8 pb-6" tint={0.86}>
+          {configError ? (
+            <>
+              <div className="qr-card-head">
+                <span className="qr-mark" aria-hidden="true">
+                  <IconQQ size={18} />
+                </span>
+                <h1 className="qr-title">匣门暂未开启</h1>
+              </div>
+              <p className="qr-notice">{configError}，请确认 API 服务已启动。</p>
+            </>
+          ) : (
+            <QrLoginPanel config={config} onAuthed={onAuthed} notice={notice} />
+          )}
+        </GlassCard>
       </div>
     </main>
   )
@@ -182,10 +191,14 @@ function QrLoginPanel({
   const tone = phase === 'error' || phase === 'expired' ? 'error' : 'pending'
 
   return (
-    <div className="qr-card">
-      <span className="qr-tape" aria-hidden="true" />
+    <>
       {config?.devAuth ? <span className="qr-dev-badge">DEV 本地模式</span> : null}
-      <p className="qr-title">使用 QQ 登录 CardVault</p>
+      <div className="qr-card-head">
+        <span className="qr-mark" aria-hidden="true">
+          <IconQQ size={18} />
+        </span>
+        <h1 className="qr-title">使用 QQ 登录 CardVault</h1>
+      </div>
 
       <div className={`qr-frame${phase === 'loading' ? ' is-busy' : ''}`}>
         {qr ? (
@@ -204,25 +217,31 @@ function QrLoginPanel({
 
       <div className="qr-actions">
         {phase === 'expired' || phase === 'error' ? (
-          <button type="button" className="btn btn-paper" onClick={() => void start()}>
+          <GlassButton
+            material="tinted"
+            size="md"
+            className="w-full bg-rose-deep text-white"
+            onClick={() => void start()}
+          >
             刷新二维码
-          </button>
+          </GlassButton>
         ) : null}
         {config?.devAuth ? (
-          <button
-            type="button"
-            className="btn qr-dev-link"
+          <GlassButton
+            material="tinted"
+            size="md"
+            className="w-full bg-white/70 text-ink"
             disabled={devBusy}
             onClick={() => void devLogin()}
           >
             {devBusy ? '正在开启…' : '开发模式直接进入'}
-          </button>
+          </GlassButton>
         ) : null}
       </div>
 
       {notice || (phase === 'error' && message) ? (
         <p className="qr-notice">{notice ?? message}</p>
       ) : null}
-    </div>
+    </>
   )
 }

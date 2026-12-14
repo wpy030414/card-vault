@@ -4,6 +4,7 @@ import type { Point, Quad } from '../lib/detectCard'
 import { detectCard, warpCrop, type PreparedImage } from '../lib/image'
 import { clamp } from '../lib/format'
 import type { CropResult } from '@cardvault/shared/types'
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass'
 import { IconChevronLeft, IconChevronRight, IconCrop, IconImage, IconSparkle } from './icons'
 
 interface CropEditorProps {
@@ -200,40 +201,40 @@ export function CropEditor({
           <small>{presetMode ? '拖动四角框出示意位置' : '拖动四角贴合卡面'}</small>
         </div>
         <div className="crop-toolbar">
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={rerunDetection}
-            disabled={detecting}
-          >
-            <IconSparkle size={13} />
-            {detecting ? '识别中…' : '重新识别'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setQuad(FULL_QUAD)
-              setAppliedPresetId(null)
-            }}
-          >
-            <IconImage size={13} />
-            整图
-          </button>
-          {presetChoices.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`btn btn-ghost crop-preset-btn${appliedPresetId === preset.id ? ' is-active' : ''}`}
-              title={`套用自定义裁切模式「${preset.name}」`}
-              aria-pressed={appliedPresetId === preset.id}
-              data-preset-id={preset.id}
-              onClick={() => applyPreset(preset)}
+          <GlassButtonGroup aria-label="裁切工具" size="md">
+            <GlassButtonGroupItem onClick={rerunDetection} disabled={detecting}>
+              <IconSparkle size={15} />
+              {detecting ? '识别中…' : '重新识别'}
+            </GlassButtonGroupItem>
+            <GlassButtonGroupItem
+              onClick={() => {
+                setQuad(FULL_QUAD)
+                setAppliedPresetId(null)
+              }}
             >
-              <IconCrop size={13} />
-              <span className="crop-preset-name">{preset.name}</span>
-            </button>
-          ))}
+              <IconImage size={15} />
+              整图
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+          {presetChoices.map((preset) => {
+            const active = appliedPresetId === preset.id
+            return (
+              <GlassButton
+                key={`${preset.id}:${active ? 'on' : 'off'}`}
+                material="tinted"
+                size="md"
+                icon={<IconCrop size={15} />}
+                iconPosition="start"
+                className={`crop-preset-btn ${active ? 'bg-rose-deep text-white' : 'bg-white/70 text-ink'}`}
+                title={`套用自定义裁切模式「${preset.name}」`}
+                aria-pressed={active}
+                data-preset-id={preset.id}
+                onClick={() => applyPreset(preset)}
+              >
+                <span className="crop-preset-name">{preset.name}</span>
+              </GlassButton>
+            )
+          })}
         </div>
       </div>
 
@@ -299,25 +300,33 @@ export function CropEditor({
           : '自动识别框住的是照片里最大的一块近似矩形。四角可以随意拖动，透视、倾斜都会被拉正；「整图」右侧的模式会直接落好四角。'}
       </p>
       {error ? (
-        <p className="crop-tip" style={{ color: '#e5a491' }} role="status">
+        <p className="crop-error" role="status">
           {error}
         </p>
       ) : null}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 18 }}>
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
-          <IconChevronLeft size={15} />
+      <div className="crop-actions">
+        <GlassButton
+          material="tinted"
+          size="lg"
+          icon={<IconChevronLeft size={16} />}
+          iconPosition="start"
+          className="bg-white/70 text-ink"
+          onClick={onBack}
+        >
           上一步
-        </button>
-        <button
-          type="button"
-          className="btn btn-gold"
+        </GlassButton>
+        <GlassButton
+          material="tinted"
+          size="lg"
+          icon={<IconChevronRight size={16} />}
+          iconPosition="end"
+          className="bg-rose-deep text-white"
           onClick={() => void confirm()}
           disabled={busy || !quad}
         >
           {presetMode ? '保存模式' : '下一步'}
-          <IconChevronRight size={15} />
-        </button>
+        </GlassButton>
       </div>
     </>
   )

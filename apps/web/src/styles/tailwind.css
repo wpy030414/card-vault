@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'PingFang';
+  --font-mono: 'JetBrains Mono';
+
+  --color-ink: #4a2b31;
+  --color-ink-dim: #7b545d;
+  --color-ink-faint: #7f5c64;
+  --color-paper: #fff9f8;
+  --color-cream: #fff2e6;
+  --color-blush: #fbe6e8;
+  --color-rose: #d98a8f;
+  --color-rose-deep: #a64f5c;
+  --color-rose-soft: #f6dde0;
+  --color-gold: #e0b78e;
+  --color-danger: #a83a40;
+  --color-success: #2f7d4f;
+}

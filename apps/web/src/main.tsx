@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import './styles/tailwind.css'
 import './styles/base.css'
 import './styles/login.css'
 import './styles/ring.css'
