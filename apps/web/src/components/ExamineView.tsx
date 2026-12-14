@@ -198,11 +198,11 @@ export function ExamineView({
       seed = (seed * 1664525 + 1013904223) >>> 0
       return seed / 4294967296
     }
-    return Array.from({ length: 26 }, (_, index) => ({
+    return Array.from({ length: 20 }, (_, index) => ({
       key: index,
       left: `${(random() * 92 + 4).toFixed(2)}%`,
       top: `${(random() * 92 + 4).toFixed(2)}%`,
-      size: `${(2 + random() * 4.5).toFixed(1)}px`,
+      size: `${(1.4 + random() * 2.8).toFixed(1)}px`,
       duration: `${(1.2 + random() * 1.2).toFixed(2)}s`,
       delay: `${(random() * 0.7).toFixed(2)}s`,
     }))
@@ -393,6 +393,7 @@ export function ExamineView({
               {card.holo ? (
                 <>
                   <div className="holo-foil" aria-hidden="true" />
+                  <div className="holo-metal" aria-hidden="true" />
                   <div className="holo-glare" aria-hidden="true" />
                   <div className="holo-sparkles" aria-hidden="true">
                     {sparks.map((spark) => (
@@ -412,6 +413,7 @@ export function ExamineView({
                   </div>
                 </>
               ) : null}
+              <span className="acrylic-sheen" aria-hidden="true" />
             </div>
           </div>
         </div>

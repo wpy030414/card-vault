@@ -48,6 +48,21 @@
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
   --card-w: clamp(190px, 70vw, 300px);
   --card-h: calc(var(--card-w) * 1.4);
+  /* 卡片圆角与亚克力边宽按卡宽取同一比例，保证手牌环与端详过渡时圆角一致 */
+  --card-radius-ratio: 0.065;
+  --card-edge-ratio: 0.028;
+  /* 亚克力卡面：清透板块的折射边缘、高光与阴影 */
+  --acrylic-rim-hi: rgba(255, 255, 255, 0.98);
+  --acrylic-rim-mid: rgba(255, 255, 255, 0.36);
+  --acrylic-rim-lo: rgba(86, 58, 68, 0.48);
+  --acrylic-body-hi: rgba(255, 255, 255, 0.46);
+  --acrylic-body-mid: rgba(255, 255, 255, 0.1);
+  --acrylic-body-lo: rgba(255, 255, 255, 0.02);
+  --acrylic-body-shade: rgba(104, 76, 86, 0.16);
+  --acrylic-shadow: 82, 50, 58;
+  --acrylic-face-edge: rgba(38, 22, 26, 0.34);
+  --acrylic-face-hi: rgba(255, 255, 255, 0.15);
+  --acrylic-sheen-hi: rgba(255, 255, 255, 0.34);
 }
 
 * {

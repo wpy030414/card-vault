@@ -569,6 +569,9 @@ export function RingStage({
                       </span>
                     </div>
                   </div>
+                  <span className="ring-card-title" aria-hidden="true">
+                    {card.title}
+                  </span>
                 </div>
               )
             })}

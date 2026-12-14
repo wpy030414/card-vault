@@ -185,12 +185,74 @@
 }
 
 .examine-flip {
+  --examine-card-w: min(86vw, calc(52vh * var(--ar)), 430px);
+  --acrylic-edge: calc(var(--examine-card-w) * var(--card-edge-ratio));
+  --card-radius: calc(var(--examine-card-w) * var(--card-radius-ratio));
+  --face-radius: calc(var(--card-radius) - var(--acrylic-edge));
   position: relative;
-  width: min(86vw, calc(52vh * var(--ar)), 430px);
+  width: var(--examine-card-w);
   aspect-ratio: var(--ar);
+  border-radius: var(--card-radius);
   transform-style: preserve-3d;
   transition: transform 1.15s var(--ease-silk);
   cursor: pointer;
+  /* 清透亚克力板块：中性折射边、柔和形变高光，替代原先的有色描边 */
+  background:
+    linear-gradient(
+      138deg,
+      var(--acrylic-body-hi) 0%,
+      var(--acrylic-body-mid) 12%,
+      var(--acrylic-body-lo) 28%,
+      var(--acrylic-body-shade) 56%,
+      var(--acrylic-body-shade) 72%,
+      var(--acrylic-body-mid) 88%,
+      var(--acrylic-body-hi) 100%
+    ),
+    linear-gradient(
+      42deg,
+      rgba(206, 234, 240, 0.16) 0%,
+      rgba(255, 246, 230, 0.12) 48%,
+      rgba(240, 208, 224, 0.16) 100%
+    );
+  box-shadow:
+    0 0 0 1px rgba(var(--acrylic-shadow), 0.14),
+    0 42px 84px -24px rgba(var(--acrylic-shadow), 0.42),
+    0 16px 34px -12px rgba(var(--acrylic-shadow), 0.22),
+    0 3px 8px rgba(var(--acrylic-shadow), 0.1),
+    inset 0 1px 1px var(--acrylic-rim-hi),
+    inset 1px 0 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px var(--acrylic-rim-lo),
+    inset -1px 0 2px rgba(112, 86, 94, 0.16),
+    inset 0 0 18px rgba(255, 255, 255, 0.12);
+}
+
+.examine-flip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(
+    138deg,
+    var(--acrylic-rim-hi) 0%,
+    var(--acrylic-rim-mid) 16%,
+    rgba(184, 230, 240, 0.36) 30%,
+    rgba(255, 255, 255, 0.12) 40%,
+    var(--acrylic-rim-lo) 60%,
+    rgba(246, 204, 222, 0.3) 72%,
+    rgba(255, 255, 255, 0.32) 84%,
+    var(--acrylic-rim-hi) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
 .examine-flip.is-flipped {
@@ -226,19 +288,15 @@
 
 .examine-face {
   position: absolute;
-  inset: 0;
-  border-radius: calc(min(86vw, 430px) * 0.032);
+  inset: var(--acrylic-edge);
+  border-radius: var(--face-radius);
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background: #fff8fa;
+  background: #f7ecea;
   box-shadow:
-    0 0 0 1px rgba(166, 79, 92, 0.34),
-    0 0 0 5px rgba(255, 249, 250, 0.92),
-    0 0 0 6px rgba(166, 79, 92, 0.18),
-    0 40px 80px rgba(146, 72, 84, 0.26),
-    0 14px 30px rgba(146, 72, 84, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+    0 0 0 1px rgba(38, 22, 26, 0.32),
+    0 0 0 2px rgba(255, 255, 255, 0.12);
 }
 
 .examine-face img {
@@ -246,6 +304,27 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.examine-face.front::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.02) 16%,
+    transparent 30%,
+    transparent 76%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(30, 16, 20, 0.26),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.12),
+    inset 0 12px 22px -8px rgba(255, 255, 255, 0.16),
+    inset 0 -16px 28px -12px rgba(28, 14, 18, 0.22);
+  pointer-events: none;
 }
 
 .examine-face.back {
@@ -273,13 +352,33 @@
   position: absolute;
   inset: 7%;
   border: 1px solid rgba(255, 246, 248, 0.42);
-  border-radius: 5px;
+  border-radius: calc(var(--face-radius) * 0.5);
   box-shadow: inset 0 0 0 3px rgba(150, 75, 83, 0.1);
+}
+
+.examine-face.back::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    transparent 26%,
+    transparent 78%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(30, 16, 20, 0.24),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.1),
+    inset 0 12px 22px -8px rgba(255, 255, 255, 0.14),
+    inset 0 -16px 28px -12px rgba(28, 14, 18, 0.2);
+  pointer-events: none;
 }
 
 .examine-back-mark {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   gap: 10px;
   justify-items: center;
@@ -305,134 +404,219 @@
   opacity: 0.8;
 }
 
-/* ── 常驻彩光层 ─────────────────────────────────────── */
+/* ── 镭射镀层（封在亚克力下的箔面） ────────────────── */
 
 .holo-foil,
-.holo-glare {
+.holo-metal,
+.holo-glare,
+.holo-sparkles {
   position: absolute;
-  inset: 0;
-  border-radius: calc(min(86vw, 430px) * 0.032);
+  inset: var(--acrylic-edge);
+  border-radius: var(--face-radius);
   pointer-events: none;
   z-index: 3;
   /* 与卡面同处一个 3D 平面并稍微前置，随翻面一起转动 */
   transform: translateZ(0.6px);
 }
 
+.examine-flip.is-flipped .holo-foil,
+.examine-flip.is-flipped .holo-metal,
+.examine-flip.is-flipped .holo-glare,
+.examine-flip.is-flipped .holo-sparkles,
+.examine-flip.is-flipped .acrylic-sheen {
+  transform: translateZ(-1.1px);
+}
+
+/* 闪卡箔面：斜向光带随光斑移动，卡面其余部分保持清晰 */
 .holo-foil {
-  opacity: 0.32;
+  opacity: 0.24;
   mix-blend-mode: color;
   background:
-    radial-gradient(
-      46% 52% at var(--hx) var(--hy),
-      rgba(255, 90, 119, 0.9) 0%,
-      rgba(255, 214, 120, 0.78) 30%,
-      rgba(90, 235, 200, 0.68) 56%,
-      transparent 80%
+    linear-gradient(
+      115deg,
+      transparent 0 44%,
+      rgba(255, 112, 150, 0) 46%,
+      rgba(255, 120, 154, 0.44) 47.5%,
+      rgba(255, 212, 130, 0.48) 48.5%,
+      rgba(132, 240, 204, 0.44) 49.5%,
+      rgba(124, 176, 255, 0.46) 50.5%,
+      rgba(188, 142, 255, 0.4) 51.5%,
+      rgba(255, 112, 150, 0) 53%,
+      transparent 55% 100%
     ),
     linear-gradient(
-      116deg,
-      transparent 16%,
-      rgba(255, 150, 168, 0.28) 34%,
-      rgba(255, 226, 158, 0.3) 50%,
-      rgba(140, 230, 214, 0.26) 66%,
-      transparent 84%
-    ),
-    repeating-linear-gradient(
-      112deg,
-      rgba(255, 120, 144, 0.66) 0 1.8%,
-      rgba(255, 218, 132, 0.68) 3.6% 5.4%,
-      rgba(112, 230, 202, 0.66) 7.2% 9%,
-      rgba(148, 158, 255, 0.6) 10.8% 12.6%,
-      transparent 15% 21%
+      115deg,
+      transparent 0 47%,
+      rgba(255, 255, 255, 0.16) 48.5%,
+      transparent 50% 100%
     );
   background-size:
-    100% 100%,
-    160% 160%,
-    240% 240%;
+    170% 170%,
+    170% 170%;
   background-position:
-    center,
     var(--hx) var(--hy),
     var(--hx) var(--hy);
-  filter: blur(2px) saturate(1.08) hue-rotate(var(--hue));
-  -webkit-mask-image: repeating-linear-gradient(66deg, #000 0 1.6%, transparent 1.6% 5%);
-  mask-image: repeating-linear-gradient(66deg, #000 0 1.6%, transparent 1.6% 5%);
+  filter: blur(1px) saturate(1.25) contrast(1.04) hue-rotate(var(--hue));
   transition:
     opacity 0.5s ease,
     filter 0.4s linear;
 }
 
-.holo-glare {
-  opacity: 0.55;
-  background: radial-gradient(
-    circle at var(--hx) var(--hy),
-    rgba(255, 255, 255, 0.62) 0%,
-    rgba(254, 246, 247, 0.24) 22%,
-    transparent 56%
+/* 微蚀刻闪卡纹：细密交叉线只在斜向光带内显出金属压纹 */
+.holo-metal {
+  opacity: 0.36;
+  mix-blend-mode: overlay;
+  background:
+    repeating-linear-gradient(
+      48deg,
+      rgba(255, 255, 255, 0.42) 0 1px,
+      transparent 1px 3px,
+      rgba(0, 0, 0, 0.24) 3px 4px,
+      transparent 4px 6px
+    ),
+    repeating-linear-gradient(-48deg, rgba(255, 255, 255, 0.24) 0 1px, transparent 1px 5px);
+  -webkit-mask-image: linear-gradient(
+    115deg,
+    transparent 0 43.5%,
+    rgba(0, 0, 0, 0.3) 46%,
+    #000 47.5%,
+    #000 51.5%,
+    rgba(0, 0, 0, 0.3) 53%,
+    transparent 55.5% 100%
   );
-  mix-blend-mode: soft-light;
-  filter: blur(0.4px);
-  transition: opacity 0.45s;
+  mask-image: linear-gradient(
+    115deg,
+    transparent 0 43.5%,
+    rgba(0, 0, 0, 0.3) 46%,
+    #000 47.5%,
+    #000 51.5%,
+    rgba(0, 0, 0, 0.3) 53%,
+    transparent 55.5% 100%
+  );
+  -webkit-mask-size: 170% 170%;
+  mask-size: 170% 170%;
+  -webkit-mask-position: var(--hx) var(--hy);
+  mask-position: var(--hx) var(--hy);
+  transition: opacity 0.45s ease;
+}
+
+.holo-glare {
+  opacity: 0.22;
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 0 44.5%,
+      rgba(255, 255, 255, 0.38) 48.5%,
+      rgba(255, 255, 255, 0.12) 50%,
+      transparent 54% 100%
+    ),
+    radial-gradient(26% 32% at var(--hx) var(--hy), rgba(255, 255, 255, 0.3), transparent 70%);
+  background-size:
+    170% 170%,
+    100% 100%;
+  background-position:
+    var(--hx) var(--hy),
+    center;
+  transition: opacity 0.45s ease;
 }
 
 .examine-card-shell.is-holo .holo-foil {
-  opacity: 0.66;
+  opacity: 0.58;
   animation: holo-drift 2.8s linear infinite;
 }
 
+.examine-card-shell.is-holo .holo-metal {
+  opacity: 0.6;
+  animation: holo-mask-sweep 2.8s linear infinite;
+}
+
 .examine-card-shell.is-holo .holo-glare {
-  opacity: 0.95;
+  opacity: 0.68;
+  animation: holo-sweep 2.8s linear infinite;
+}
+
+@keyframes holo-sweep {
+  from {
+    background-position:
+      0% 30%,
+      0% 30%;
+  }
+  to {
+    background-position:
+      100% 70%,
+      100% 70%;
+  }
+}
+
+@keyframes holo-mask-sweep {
+  from {
+    -webkit-mask-position: 0% 30%;
+    mask-position: 0% 30%;
+  }
+  to {
+    -webkit-mask-position: 100% 70%;
+    mask-position: 100% 70%;
+  }
 }
 
 @keyframes holo-drift {
   from {
     background-position:
-      center,
-      center,
-      0% 50%;
-    filter: blur(2px) saturate(1.08) hue-rotate(0deg);
+      0% 30%,
+      0% 30%;
+    filter: blur(1px) saturate(1.25) contrast(1.04) hue-rotate(var(--hue));
   }
   to {
     background-position:
-      center,
-      center,
-      200% 50%;
-    filter: blur(2px) saturate(1.08) hue-rotate(26deg);
+      100% 70%,
+      100% 70%;
+    filter: blur(1px) saturate(1.25) contrast(1.04) hue-rotate(calc(var(--hue) + 28deg));
   }
 }
 
 .holo-sparkles {
-  position: absolute;
-  inset: 0;
   z-index: 4;
   transform: translateZ(0.8px);
-  border-radius: calc(min(86vw, 430px) * 0.032);
   overflow: hidden;
-  pointer-events: none;
-  opacity: 0.22;
+  opacity: 0.09;
   transition: opacity 0.4s;
 }
 
 .examine-card-shell.is-holo .holo-sparkles {
-  opacity: 0.9;
+  opacity: 0.78;
 }
 
 .holo-sparkles span {
   position: absolute;
-  width: var(--size, 4px);
-  height: var(--size, 4px);
+  width: var(--size, 3px);
+  height: var(--size, 3px);
   border-radius: 50%;
-  background: radial-gradient(circle, #fff 0 22%, rgba(255, 226, 176, 0.75) 40%, transparent 70%);
-  mix-blend-mode: color-dodge;
+  background: radial-gradient(circle, #fff 0 20%, rgba(255, 232, 190, 0.85) 38%, transparent 68%);
+  filter: drop-shadow(0 0 3px rgba(255, 244, 220, 0.75));
+  mix-blend-mode: screen;
   animation: sparkle var(--dur, 1s) ease-in-out infinite;
   animation-delay: var(--delay, 0s);
 }
 
 .holo-sparkles span:nth-child(3n) {
-  background: radial-gradient(circle, #fff 0 18%, rgba(168, 236, 255, 0.8) 40%, transparent 70%);
+  background: radial-gradient(circle, #fff 0 18%, rgba(172, 236, 255, 0.8) 40%, transparent 70%);
 }
 
 .holo-sparkles span:nth-child(3n + 1) {
-  background: radial-gradient(circle, #fff 0 18%, rgba(255, 178, 198, 0.8) 40%, transparent 70%);
+  background: radial-gradient(circle, #fff 0 18%, rgba(255, 184, 204, 0.8) 40%, transparent 70%);
+}
+
+.holo-sparkles span:nth-child(4n) {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0% 50%, 41% 41%);
+  background: radial-gradient(
+    circle,
+    #fff 0 24%,
+    rgba(255, 240, 218, 0.9) 46%,
+    rgba(255, 240, 218, 0.2) 72%,
+    transparent 100%
+  );
 }
 
 @keyframes sparkle {
@@ -475,6 +659,39 @@
   }
 }
 
+/* 亚克力表面光泽：压在印刷面与镭射箔之上 */
+.acrylic-sheen {
+  position: absolute;
+  inset: var(--acrylic-edge);
+  z-index: 5;
+  border-radius: var(--face-radius);
+  transform: translateZ(1.1px);
+  pointer-events: none;
+  background:
+    radial-gradient(92% 64% at 6% 0%, rgba(255, 255, 255, 0.28), transparent 48%),
+    linear-gradient(
+      112deg,
+      var(--acrylic-sheen-hi) 0%,
+      rgba(255, 255, 255, 0.1) 8%,
+      transparent 18%,
+      transparent 72%,
+      rgba(255, 255, 255, 0.08) 88%,
+      rgba(255, 255, 255, 0.18) 100%
+    ),
+    linear-gradient(
+      112deg,
+      transparent 0 26%,
+      rgba(255, 255, 255, 0.22) 29%,
+      rgba(255, 255, 255, 0.04) 33%,
+      transparent 37%
+    );
+  box-shadow:
+    inset 0 0 0 1px var(--acrylic-face-edge),
+    inset 0 0 0 2px var(--acrylic-face-hi),
+    inset 0 14px 26px -10px rgba(255, 255, 255, 0.12),
+    inset 0 -18px 30px -14px rgba(24, 12, 16, 0.2);
+}
+
 /* ── 卡片信息 ───────────────────────────────────────── */
 
 .examine-meta {
@@ -514,13 +731,13 @@
 
 @media (max-width: 720px) {
   .examine-flip {
-    width: min(calc(100vw - 136px), calc(52vh * var(--ar)), 430px);
+    --examine-card-w: min(calc(100vw - 136px), calc(52vh * var(--ar)), 430px);
   }
 }
 
 @media (max-height: 700px) {
   .examine-flip {
-    width: min(calc(100vw - 136px), calc(46vh * var(--ar)), 360px);
+    --examine-card-w: min(calc(100vw - 136px), calc(46vh * var(--ar)), 360px);
   }
 
   .examine-stage {
@@ -530,6 +747,6 @@
 
 @media (max-width: 480px) {
   .examine-flip {
-    width: min(calc(100vw - 136px), calc(50vh * var(--ar)), 400px);
+    --examine-card-w: min(calc(100vw - 136px), calc(50vh * var(--ar)), 400px);
   }
 }
