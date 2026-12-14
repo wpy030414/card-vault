@@ -194,7 +194,14 @@ export default function App() {
     [notify],
   )
 
-  const examineCard = examineId ? (cards.find((card) => card.id === examineId) ?? null) : null
+  const examineIndex = examineId ? cards.findIndex((card) => card.id === examineId) : -1
+  const examineCard = examineIndex >= 0 ? (cards[examineIndex] ?? null) : null
+  const goExamine = (index: number) => {
+    const target = cards[index]
+    if (!target) return
+    setExamineId(target.id)
+    setExamineOrigin(null)
+  }
 
   if (auth.status === 'loading') {
     return <Boot caption="正在启封…" />
@@ -239,6 +246,12 @@ export default function App() {
           }}
           onEdit={handleUpdate}
           onDelete={(card) => void handleDelete(card)}
+          onPrevious={examineIndex > 0 ? () => goExamine(examineIndex - 1) : undefined}
+          onNext={
+            examineIndex >= 0 && examineIndex < cards.length - 1
+              ? () => goExamine(examineIndex + 1)
+              : undefined
+          }
         />
       ) : null}
 

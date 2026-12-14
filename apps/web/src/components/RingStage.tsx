@@ -45,10 +45,6 @@ function smoothstep(from: number, to: number, value: number): number {
   return t * t * (3 - 2 * t)
 }
 
-function modulo(value: number, base: number): number {
-  return ((value % base) + base) % base
-}
-
 interface RingStageProps {
   cards: CardMeta[]
   resetKey: number
@@ -93,9 +89,10 @@ export function RingStage({
   examineRef.current = isExamining
   onExamineRef.current = onExamine
 
-  /* 把整扇牌看成一圈平铺在屏幕平面上的环：
+  /* 整扇牌铺在屏幕平面上的一段圆弧里：
      圆心在扇面下方，牌心沿圆弧排布，牌面再绕圆心转过同样的角度。
-     因此每张牌都是正面朝向镜头，只是像手牌一样错开、叠压。 */
+     当前位置 position = -angle / step 表示居中的卡片序号；
+     列表是线性的，第一张之前与最后一张之后没有牌，到达两端即停止。 */
   const apply = useCallback((angle: number) => {
     const deck = deckRef.current
     const { step, radius, slotCount } = layoutRef.current
@@ -106,28 +103,22 @@ export function RingStage({
     }
     if (count === 0) return
 
-    const position = step > 0 ? angle / step : 0
+    const position = step > 0 ? clamp(-angle / step, 0, count - 1) : 0
     const center = (slotCount - 1) / 2
-    const total = count
-    if (total > 0 && progressTextRef.current) {
-      const current = modulo(Math.round(position), total) + 1
-      const label = `${current}/${total}`
+    if (progressTextRef.current) {
+      const current = clamp(Math.round(position), 0, count - 1) + 1
+      const label = `${current}/${count}`
       if (progressTextRef.current.textContent !== label) progressTextRef.current.textContent = label
     }
 
     for (let index = 0; index < slotRefs.current.length; index++) {
       const el = slotRefs.current[index]
       if (!el) continue
-      const continuous = center + index + position
-      const wrapped = modulo(continuous, count)
-      // 把循环队列在边界处拆成有符号槽位：左侧离场为负、右侧离场为正，
-      // 这样牌离开扇面时会沿弧线继续滑出并淡出，而不是瞬间消失。
-      const hiddenRight = Math.max(0, count - slotCount)
-      const threshold = slotCount + hiddenRight / 2
-      const slotPos = wrapped <= threshold ? wrapped : wrapped - count
-      const angleOfCard = (slotPos - center) * step
-      // 槽位边界落在第一张/最后一张牌外半格，静止时边缘牌是完整的，
-      // 离开时才沿着弧线继续滑出并淡出
+      const slotOffset = index - position
+      const slotPos = center + slotOffset
+      const angleOfCard = slotOffset * step
+      // 槽位边界落在最外侧牌外半格，静止时边缘牌是完整的，
+      // 离场时才沿着弧线继续滑出并淡出
       const firstSlot = slotCount % 2 === 1 ? 0 : 0.5
       const edgeDistance = Math.min(
         slotPos - (firstSlot - 0.5),
@@ -151,6 +142,14 @@ export function RingStage({
     }
   }, [])
 
+  /** 线性列表的旋转范围：第一张居中到第 N 张居中之间，不首尾相连 */
+  const angleBounds = useCallback(() => {
+    const step = layoutRef.current.step
+    const count = cardsRef.current.length
+    const maxAngle = step > 0 ? Math.max(0, count - 1) * step : 0
+    return { min: -maxAngle, max: 0 }
+  }, [])
+
   const ensureLoop = useCallback(() => {
     const p = physics.current
     if (p.raf) return
@@ -162,7 +161,9 @@ export function RingStage({
     const p = physics.current
     const currentStep = layoutRef.current.step
     if (!Number.isFinite(currentStep) || currentStep <= 0) return
-    const target = Math.round(p.angle / currentStep) * currentStep
+    const count = Math.max(1, cardsRef.current.length)
+    const index = clamp(Math.round(-p.angle / currentStep), 0, count - 1)
+    const target = -index * currentStep
     p.mode = 'snapping'
     p.from = p.angle
     p.target = target
@@ -186,7 +187,16 @@ export function RingStage({
     const dt = Math.min(0.05, Math.max(0, (now - (p.last || now)) / 1000))
     p.last = now
     if (p.mode === 'inertia') {
-      p.angle += p.velocity * dt
+      const { min, max } = angleBounds()
+      let next = p.angle + p.velocity * dt
+      if (next <= min) {
+        next = min
+        if (p.velocity < 0) p.velocity = 0
+      } else if (next >= max) {
+        next = max
+        if (p.velocity > 0) p.velocity = 0
+      }
+      p.angle = next
       p.velocity *= Math.exp(-dt * 1.75)
       if (Math.abs(p.velocity) < 8) {
         beginSnap()
@@ -221,11 +231,12 @@ export function RingStage({
 
       const narrow = rect.width < 560
       const maxSlots = rect.width < 900 ? 5 : 7
-      const slotCount = Math.max(1, Math.min(count || 1, maxSlots))
+      const baseSlots = Math.max(1, Math.min(count || 1, maxSlots))
+      // 可视槽位取奇数，让居中卡片两侧对称
+      const slotCount = baseSlots % 2 === 0 ? Math.min(baseSlots + 1, maxSlots) : baseSlots
       // 牌要大、要离人近：可视槽位少而大，整扇牌铺满屏幕
       const targetSpan = narrow ? 30 : 96
-      const spreadStep =
-        count > 1 ? targetSpan / Math.max(1, Math.min(count, maxSlots) - 1) : targetSpan
+      const spreadStep = count > 1 ? targetSpan / Math.max(1, slotCount - 1) : targetSpan
       const step = count <= 1 ? 360 : clamp(spreadStep, narrow ? 10 : 14, narrow ? 18 : 26)
       // 圆心略低于屏幕底部，弧线从下方把大牌托起来
       const pivotY = Math.round(rect.height * 0.97)
@@ -248,7 +259,7 @@ export function RingStage({
   useLayoutEffect(() => {
     slotRefs.current.length = cards.length
     apply(physics.current.angle)
-  }, [apply, layout, cards.length])
+  }, [apply, layout, cards])
 
   useEffect(() => {
     const p = physics.current
@@ -256,9 +267,12 @@ export function RingStage({
     p.raf = 0
     p.velocity = 0
     setPull(null)
-    const cycle = layoutRef.current.step * cardsRef.current.length
-    // 归位到最近一圈的等价角度，新牌会从牌山里转到中间
-    const target = cycle > 0 ? Math.round(p.angle / cycle) * cycle : 0
+    const step = layoutRef.current.step
+    const count = Math.max(1, cardsRef.current.length)
+    const index =
+      Number.isFinite(step) && step > 0 ? clamp(Math.round(-p.angle / step), 0, count - 1) : 0
+    // 列表变了以后归位到有效的卡片序号，保持线性边界
+    const target = Number.isFinite(step) && step > 0 ? -index * step : 0
     if (Math.abs(target - p.angle) > 0.5) {
       p.mode = 'snapping'
       p.from = p.angle
@@ -275,7 +289,7 @@ export function RingStage({
       if (p.raf) cancelAnimationFrame(p.raf)
       p.raf = 0
     }
-  }, [resetKey, apply, ensureLoop])
+  }, [resetKey, cards.length, apply, ensureLoop])
 
   const openCard = useCallback((card: CardMeta, index: number) => {
     const stage = stageRef.current
@@ -367,10 +381,12 @@ export function RingStage({
         return
       }
       const p = physics.current
-      p.angle += dx * DEG_PER_PX
+      const { min, max } = angleBounds()
+      p.angle = clamp(p.angle + dx * DEG_PER_PX, min, max)
       const elapsed = Math.max(1, now - gesture.lastT)
       const instant = (dx / elapsed) * 1000 * DEG_PER_PX
       p.velocity = clamp(p.velocity * 0.55 + instant * 0.45, -1400, 1400)
+      if ((p.angle <= min && p.velocity < 0) || (p.angle >= max && p.velocity > 0)) p.velocity = 0
       apply(p.angle)
     } else if (gesture.axis === 'pull') {
       setPull((current) => (current ? { ...current, dy: totalDy } : current))
@@ -464,7 +480,7 @@ export function RingStage({
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => finishGesture(event, false)}
         onPointerCancel={(event) => finishGesture(event, true)}
-        aria-label="卡片圆环，左右拨动旋转，上滑端详卡片"
+        aria-label="卡片列表，左右拨动浏览，上滑端详卡片"
       >
         <div className="ring-aura" aria-hidden="true" />
         <div className="ring-track" aria-hidden="true" />

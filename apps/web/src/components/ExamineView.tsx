@@ -20,7 +20,15 @@ import {
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { HoloToggle } from './HoloToggle'
-import { IconCardBack, IconClose, IconEdit, IconMore, IconTrash } from './icons'
+import {
+  IconCardBack,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClose,
+  IconEdit,
+  IconMore,
+  IconTrash,
+} from './icons'
 
 interface ExamineViewProps {
   card: CardMeta
@@ -31,9 +39,19 @@ interface ExamineViewProps {
     patch: { title: string; cardDate: string; holo: boolean },
   ) => Promise<void>
   onDelete: (card: CardMeta) => void
+  onPrevious?: () => void
+  onNext?: () => void
 }
 
-export function ExamineView({ card, origin, onClose, onEdit, onDelete }: ExamineViewProps) {
+export function ExamineView({
+  card,
+  origin,
+  onClose,
+  onEdit,
+  onDelete,
+  onPrevious,
+  onNext,
+}: ExamineViewProps) {
   const [flipped, setFlipped] = useState(false)
   const [holo, setHolo] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -56,6 +74,18 @@ export function ExamineView({ card, origin, onClose, onEdit, onDelete }: Examine
   const openedAt = useRef(performance.now())
 
   const aspect = card.front.width / Math.max(1, card.front.height)
+
+  // 切换到上一张/下一张时重置当前卡片的阅读状态
+  useEffect(() => {
+    setFlipped(false)
+    setHolo(false)
+    setMenuOpen(false)
+    setConfirmDelete(false)
+    setEditing(false)
+    setEditSaving(false)
+    setEditError('')
+    openedAt.current = performance.now()
+  }, [card.id])
 
   // 牌山 → 端详：从被点中的那张牌的位置、角度与大小，平滑长成端详的大卡
   useLayoutEffect(() => {
@@ -287,8 +317,36 @@ export function ExamineView({ card, origin, onClose, onEdit, onDelete }: Examine
         <IconClose size={19} />
       </GlassButton>
 
+      <div className="examine-nav examine-nav-prev">
+        <GlassButton
+          material="clear"
+          size="lg"
+          className="w-12 !px-0"
+          onClick={onPrevious}
+          disabled={!onPrevious}
+          aria-label="上一张"
+          title="上一张"
+        >
+          <IconChevronLeft size={20} />
+        </GlassButton>
+      </div>
+
+      <div className="examine-nav examine-nav-next">
+        <GlassButton
+          material="clear"
+          size="lg"
+          className="w-12 !px-0"
+          onClick={onNext}
+          disabled={!onNext}
+          aria-label="下一张"
+          title="下一张"
+        >
+          <IconChevronRight size={20} />
+        </GlassButton>
+      </div>
+
       <div className="examine-stage" onPointerMove={handleMove} onPointerLeave={resetTilt}>
-        <div className="examine-card-anchor" ref={anchorRef}>
+        <div className="examine-card-anchor" key={`card-${card.id}`} ref={anchorRef}>
           <div
             ref={shellRef}
             className={`examine-card-shell${holo ? ' is-holo' : ''}${origin ? ' is-from-fan' : ''}`}
@@ -360,7 +418,7 @@ export function ExamineView({ card, origin, onClose, onEdit, onDelete }: Examine
           </div>
         </div>
 
-        <div className="examine-meta">
+        <div className="examine-meta" key={`meta-${card.id}`}>
           <h2 className="examine-title">{card.title}</h2>
           <p className="examine-date">{formatDate(card.cardDate)}</p>
         </div>
