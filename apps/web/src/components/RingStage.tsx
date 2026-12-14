@@ -331,13 +331,20 @@ export function RingStage({
     dismissingRef.current = true
     setDismissingIndex(index)
     if (examineTimer.current) window.clearTimeout(examineTimer.current)
-    // 等其余卡片先坠落离场，动画结束后再进入端详
+    // 等其余卡片先坠落离场，动画结束后再进入端详；
+    // 坠落后的状态要保持到端详打开，避免移除动画时其他卡片瞬间闪回原位
     examineTimer.current = window.setTimeout(() => {
-      dismissingRef.current = false
-      setDismissingIndex(null)
       onExamineRef.current(card, origin)
     }, FALL_WAIT_MS)
   }, [])
+
+  // 端详关闭后才复位坠落状态，恢复正常手牌环
+  useLayoutEffect(() => {
+    if (!isExamining) {
+      dismissingRef.current = false
+      setDismissingIndex(null)
+    }
+  }, [isExamining])
 
   useEffect(() => {
     return () => {
