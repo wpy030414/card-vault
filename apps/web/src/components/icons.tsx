@@ -209,6 +209,15 @@ export function IconVault(props: IconProps) {
   )
 }
 
+export function IconPack(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2V8.2Z" />
+      <path d="M4 8.2 12 12.4l8-4.2M12 12.4V20" />
+    </svg>
+  )
+}
+
 export function IconCardBack(props: IconProps) {
   return (
     <svg {...base({ strokeWidth: 1.15, ...props })}>

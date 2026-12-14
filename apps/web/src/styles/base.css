@@ -165,10 +165,6 @@ body::before {
   color: #fff;
 }
 
-.vault-menu-btn {
-  justify-content: flex-start;
-}
-
 /* ── 普通面板（玻璃只用于控件，面板保持自己的底色） ── */
 
 .panel {
@@ -189,7 +185,7 @@ body::before {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 84px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 300;
   pointer-events: none;

@@ -30,6 +30,7 @@ import { createCropPreset, deleteCropPreset, listCropPresets } from './cropPrese
 import { config } from './config.ts'
 import { closeDb, initDb } from './db.ts'
 import { HttpError, clientIp, readJson, redirect, sendEmpty, sendJson } from './http.ts'
+import { createPack, deletePack, listPacks, renamePack } from './packs.ts'
 
 /* ────────────────────────── 静态资源 ────────────────────────── */
 
@@ -234,7 +235,11 @@ app.get('/api/me', async (c) => {
 
 app.get('/api/cards', async (c) => {
   const user = await requireUser(c)
-  return sendJson(c, 200, { cards: await listCards(user.id) })
+  const packId = c.req.query('packId')
+  if (packId !== undefined && !UUID_RE.test(packId)) {
+    throw new HttpError(404, '卡包不存在', 'not_found')
+  }
+  return sendJson(c, 200, { cards: await listCards(user.id, packId) })
 })
 
 app.post('/api/cards', async (c) => {
@@ -260,6 +265,37 @@ app.delete('/api/cards/:id', async (c) => {
   const id = c.req.param('id')
   if (!UUID_RE.test(id)) throw new HttpError(404, '接口不存在', 'not_found')
   await deleteCard(user.id, id)
+  return sendEmpty(c, 204)
+})
+
+app.get('/api/packs', async (c) => {
+  const user = await requireUser(c)
+  return sendJson(c, 200, { packs: await listPacks(user.id) })
+})
+
+app.post('/api/packs', async (c) => {
+  const user = await requireUser(c)
+  const body = await readJson(c)
+  if (!body || typeof body !== 'object') throw new HttpError(400, '请求体格式错误', 'invalid_body')
+  return sendJson(c, 201, { pack: await createPack(user.id, body as Record<string, unknown>) })
+})
+
+app.patch('/api/packs/:id', async (c) => {
+  const user = await requireUser(c)
+  const id = c.req.param('id')
+  if (!UUID_RE.test(id)) throw new HttpError(404, '接口不存在', 'not_found')
+  const body = await readJson(c)
+  if (!body || typeof body !== 'object') throw new HttpError(400, '请求体格式错误', 'invalid_body')
+  return sendJson(c, 200, {
+    pack: await renamePack(user.id, id, body as Record<string, unknown>),
+  })
+})
+
+app.delete('/api/packs/:id', async (c) => {
+  const user = await requireUser(c)
+  const id = c.req.param('id')
+  if (!UUID_RE.test(id)) throw new HttpError(404, '接口不存在', 'not_found')
+  await deletePack(user.id, id)
   return sendEmpty(c, 204)
 })
 

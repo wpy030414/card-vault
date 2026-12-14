@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { config } from './config.ts'
 import { db } from './db.ts'
 import { HttpError } from './http.ts'
+import { ensureDefaultPack, requireOwnedPack } from './packs.ts'
 import { cards } from './schema.ts'
 
 export interface CardImageMeta {
@@ -13,6 +14,8 @@ export interface CardImageMeta {
 
 export interface CardMeta {
   id: string
+  /** 所属卡包 */
+  packId: string
   title: string
   cardDate: string
   createdAt: number
@@ -91,6 +94,7 @@ export function decodeImage(raw: unknown, label: string): DecodedImage {
 function metaOf(
   row: {
     id: string
+    packId: string | null
     title: string
     cardDate: string
     createdAt: number
@@ -101,9 +105,11 @@ function metaOf(
     backHeight: number | null
   },
   hasBack: boolean,
+  fallbackPackId: string,
 ): CardMeta {
   return {
     id: row.id,
+    packId: row.packId ?? fallbackPackId,
     title: row.title,
     cardDate: row.cardDate,
     createdAt: row.createdAt,
@@ -116,10 +122,13 @@ function metaOf(
   }
 }
 
-export async function listCards(userId: string): Promise<CardMeta[]> {
+export async function listCards(userId: string, packId?: string): Promise<CardMeta[]> {
+  const defaultPack = await ensureDefaultPack(userId)
+  if (packId) await requireOwnedPack(userId, packId)
   const rows = await db()
     .select({
       id: cards.id,
+      packId: cards.packId,
       title: cards.title,
       cardDate: cards.cardDate,
       createdAt: cards.createdAt,
@@ -130,10 +139,14 @@ export async function listCards(userId: string): Promise<CardMeta[]> {
       backHeight: cards.backHeight,
     })
     .from(cards)
-    .where(eq(cards.userId, userId))
+    .where(
+      packId ? and(eq(cards.userId, userId), eq(cards.packId, packId)) : eq(cards.userId, userId),
+    )
     .orderBy(desc(cards.cardDate), desc(cards.createdAt), desc(cards.id))
   // 列表只读尺寸字段，BLOB 始终留在库里按需取用
-  return rows.map((row) => metaOf(row, row.backWidth != null && row.backHeight != null))
+  return rows.map((row) =>
+    metaOf(row, row.backWidth != null && row.backHeight != null, defaultPack.id),
+  )
 }
 
 export async function createCard(userId: string, body: Record<string, unknown>): Promise<CardMeta> {
@@ -143,6 +156,15 @@ export async function createCard(userId: string, body: Record<string, unknown>):
   const cardDate = typeof body.cardDate === 'string' ? body.cardDate.trim() : ''
   if (!/^\d{4}-\d{2}-\d{2}$/.test(cardDate) || Number.isNaN(Date.parse(`${cardDate}T00:00:00Z`))) {
     throw new HttpError(400, '日期格式应为 YYYY-MM-DD', 'invalid_date')
+  }
+
+  const requestedPackId = typeof body.packId === 'string' ? body.packId.trim() : ''
+  let packId: string
+  if (requestedPackId) {
+    await requireOwnedPack(userId, requestedPackId)
+    packId = requestedPackId
+  } else {
+    packId = (await ensureDefaultPack(userId)).id
   }
 
   const holo = body.holo === true
@@ -157,6 +179,7 @@ export async function createCard(userId: string, body: Record<string, unknown>):
     .values({
       id,
       userId,
+      packId,
       title,
       cardDate,
       holo: holo ? 1 : 0,
@@ -173,6 +196,7 @@ export async function createCard(userId: string, body: Record<string, unknown>):
 
   return {
     id,
+    packId,
     title,
     cardDate,
     createdAt: now,
@@ -195,12 +219,14 @@ export async function updateCard(
     throw new HttpError(400, '日期格式应为 YYYY-MM-DD', 'invalid_date')
   }
   const holo = typeof body.holo === 'boolean' ? (body.holo ? 1 : 0) : undefined
+  const defaultPack = await ensureDefaultPack(userId)
   const rows = await db()
     .update(cards)
     .set({ title, cardDate, ...(holo === undefined ? {} : { holo }) })
     .where(and(eq(cards.id, cardId), eq(cards.userId, userId)))
     .returning({
       id: cards.id,
+      packId: cards.packId,
       title: cards.title,
       cardDate: cards.cardDate,
       createdAt: cards.createdAt,
@@ -212,7 +238,7 @@ export async function updateCard(
     })
   const row = rows[0]
   if (!row) throw new HttpError(404, '卡片不存在', 'not_found')
-  return metaOf(row, row.backWidth != null && row.backHeight != null)
+  return metaOf(row, row.backWidth != null && row.backHeight != null, defaultPack.id)
 }
 
 export async function deleteCard(userId: string, cardId: string): Promise<void> {

@@ -1,15 +1,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
+import { BottomTabbar, type MainView } from './components/BottomTabbar'
 import { CropPresetDialog } from './components/CropPresetDialog'
 import { ExamineView } from './components/ExamineView'
 import { LoginScreen } from './components/LoginScreen'
+import { PackDialog } from './components/PackDialog'
+import { SettingsScreen } from './components/SettingsScreen'
 import { UploadDialog } from './components/UploadDialog'
 import { VaultScreen } from './components/VaultScreen'
 import { GlassCard } from './components/liquid-glass'
 import { IconVault } from './components/icons'
-import type { CardMeta, CardOrigin, CropPreset, CropQuad, User } from '@cardvault/shared/types'
+import type {
+  CardMeta,
+  CardOrigin,
+  CropPreset,
+  CropQuad,
+  PackMeta,
+  User,
+} from '@cardvault/shared/types'
 
 type AuthState = { status: 'loading' } | { status: 'anon' } | { status: 'authed'; user: User }
+
+const PACK_STORAGE_KEY = 'cardvault.pack'
+
+function readStoredPackId(): string | null {
+  try {
+    return window.localStorage.getItem(PACK_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function storePackId(id: string | null): void {
+  try {
+    if (id) window.localStorage.setItem(PACK_STORAGE_KEY, id)
+    else window.localStorage.removeItem(PACK_STORAGE_KEY)
+  } catch {
+    // 隐私模式下 localStorage 可能不可写，忽略即可
+  }
+}
 
 /** 与 GET /api/cards 一致：卡片日期倒序，同日按创建时间倒序 */
 function sortCards(list: CardMeta[]): CardMeta[] {
@@ -37,6 +66,11 @@ export default function App() {
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' })
   const [cards, setCards] = useState<CardMeta[]>([])
   const [cardsLoaded, setCardsLoaded] = useState(false)
+  const [packs, setPacks] = useState<PackMeta[]>([])
+  const [packsLoaded, setPacksLoaded] = useState(false)
+  const [currentPackId, setCurrentPackId] = useState<string | null>(null)
+  const [view, setView] = useState<MainView>('cards')
+  const [packDialogOpen, setPackDialogOpen] = useState(false)
   const [examineId, setExamineId] = useState<string | null>(null)
   const [examineOrigin, setExamineOrigin] = useState<CardOrigin | null>(null)
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -104,6 +138,27 @@ export default function App() {
     }
   }, [notify])
 
+  const loadPacks = useCallback(async () => {
+    try {
+      const result = await api.packs()
+      setPacks(result.packs)
+      setCurrentPackId((current) => {
+        if (current && result.packs.some((pack) => pack.id === current)) return current
+        const stored = readStoredPackId()
+        if (stored && result.packs.some((pack) => pack.id === stored)) return stored
+        return result.packs[0]?.id ?? null
+      })
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setAuth({ status: 'anon' })
+        return
+      }
+      notify(error instanceof Error ? error.message : '卡包读取失败', 'error')
+    } finally {
+      setPacksLoaded(true)
+    }
+  }, [notify])
+
   const loadPresets = useCallback(async () => {
     try {
       const result = await api.cropPresets()
@@ -120,16 +175,22 @@ export default function App() {
   useEffect(() => {
     if (auth.status !== 'authed') {
       setCardsLoaded(false)
+      setPacksLoaded(false)
+      setPacks([])
       setPresets([])
+      setCurrentPackId(null)
+      setView('cards')
       return
     }
+    void loadPacks()
     void loadCards()
     void loadPresets()
-  }, [auth.status, loadCards, loadPresets])
+  }, [auth.status, loadCards, loadPacks, loadPresets])
 
   const handleAuthed = useCallback((user: User) => {
     setAuth({ status: 'authed', user })
     setCardsLoaded(false)
+    setPacksLoaded(false)
   }, [])
 
   const handleLogout = useCallback(async () => {
@@ -141,21 +202,31 @@ export default function App() {
     setAuth({ status: 'anon' })
     setCards([])
     setCardsLoaded(false)
+    setPacks([])
+    setPacksLoaded(false)
+    setCurrentPackId(null)
+    storePackId(null)
+    setView('cards')
     setExamineId(null)
     setExamineOrigin(null)
     setUploadOpen(false)
     setPresets([])
     setPresetManagerOpen(false)
+    setPackDialogOpen(false)
   }, [])
 
   const handleCreated = useCallback(
     (card: CardMeta) => {
       setCards((current) => sortCards([card, ...current]))
       setUploadOpen(false)
+      setCurrentPackId(card.packId)
+      storePackId(card.packId)
+      setView('cards')
       setResetKey((value) => value + 1)
-      notify(`《${card.title}》已收入匣中`)
+      const packName = packs.find((pack) => pack.id === card.packId)?.name
+      notify(packName ? `《${card.title}》已收入「${packName}」` : `《${card.title}》已收入匣中`)
     },
-    [notify],
+    [notify, packs],
   )
 
   const handlePresetCreate = useCallback(async (input: { name: string; quad: CropQuad }) => {
@@ -194,10 +265,74 @@ export default function App() {
     [notify],
   )
 
-  const examineIndex = examineId ? cards.findIndex((card) => card.id === examineId) : -1
-  const examineCard = examineIndex >= 0 ? (cards[examineIndex] ?? null) : null
+  const handlePackSelect = useCallback((pack: PackMeta) => {
+    setCurrentPackId(pack.id)
+    storePackId(pack.id)
+    setView('cards')
+    setExamineId(null)
+    setExamineOrigin(null)
+    setPackDialogOpen(false)
+    setResetKey((value) => value + 1)
+  }, [])
+
+  const handlePackCreate = useCallback(async (name: string): Promise<PackMeta> => {
+    const { pack } = await api.createPack(name)
+    setPacks((current) => [...current, pack])
+    return pack
+  }, [])
+
+  const handlePackRename = useCallback(
+    async (pack: PackMeta, name: string) => {
+      const result = await api.renamePack(pack.id, name)
+      setPacks((current) =>
+        current.map((item) => (item.id === result.pack.id ? result.pack : item)),
+      )
+      notify(`卡包已重命名为「${result.pack.name}」`)
+    },
+    [notify],
+  )
+
+  const handlePackDelete = useCallback(
+    async (pack: PackMeta) => {
+      await api.deletePack(pack.id)
+      const remaining = packs.filter((item) => item.id !== pack.id)
+      setPacks(remaining)
+      setCards((current) => current.filter((card) => card.packId !== pack.id))
+      if (currentPackId === pack.id) {
+        const next = remaining[0]?.id ?? null
+        setCurrentPackId(next)
+        storePackId(next)
+        setExamineId(null)
+        setExamineOrigin(null)
+      }
+      notify(`已删除卡包「${pack.name}」`)
+    },
+    [currentPackId, notify, packs],
+  )
+
+  const handleViewChange = useCallback((next: MainView) => {
+    setView(next)
+    setExamineId(null)
+    setExamineOrigin(null)
+  }, [])
+
+  const packCards = useMemo(
+    () => cards.filter((card) => card.packId === currentPackId),
+    [cards, currentPackId],
+  )
+
+  const displayedPacks = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const card of cards) counts.set(card.packId, (counts.get(card.packId) ?? 0) + 1)
+    return packs.map((pack) => ({ ...pack, cardCount: counts.get(pack.id) ?? 0 }))
+  }, [cards, packs])
+
+  const currentPack = packs.find((pack) => pack.id === currentPackId) ?? null
+
+  const examineIndex = examineId ? packCards.findIndex((card) => card.id === examineId) : -1
+  const examineCard = examineIndex >= 0 ? (packCards[examineIndex] ?? null) : null
   const goExamine = (index: number) => {
-    const target = cards[index]
+    const target = packCards[index]
     if (!target) return
     setExamineId(target.id)
     setExamineOrigin(null)
@@ -216,25 +351,41 @@ export default function App() {
     )
   }
 
-  if (!cardsLoaded) {
+  if (!cardsLoaded || !packsLoaded) {
     return <Boot caption="正在清点藏品…" />
   }
 
   return (
     <>
-      <VaultScreen
-        user={auth.user}
-        cards={cards}
-        isExamining={Boolean(examineCard)}
-        resetKey={resetKey}
-        onExamine={(card, origin) => {
-          setExamineId(card.id)
-          setExamineOrigin(origin ?? null)
-        }}
-        onOpenUpload={() => setUploadOpen(true)}
-        onOpenCropPresets={() => setPresetManagerOpen(true)}
-        onLogout={() => void handleLogout()}
-      />
+      {view === 'settings' ? (
+        <SettingsScreen
+          user={auth.user}
+          onOpenCropPresets={() => setPresetManagerOpen(true)}
+          onLogout={() => void handleLogout()}
+        />
+      ) : (
+        <VaultScreen
+          key={currentPackId ?? 'empty'}
+          packName={currentPack?.name ?? '卡包'}
+          cards={packCards}
+          isExamining={Boolean(examineCard)}
+          resetKey={resetKey}
+          onExamine={(card, origin) => {
+            setExamineId(card.id)
+            setExamineOrigin(origin ?? null)
+          }}
+          onOpenUpload={() => setUploadOpen(true)}
+        />
+      )}
+
+      {!examineCard ? (
+        <BottomTabbar
+          view={view}
+          onViewChange={handleViewChange}
+          onOpenPacks={() => setPackDialogOpen(true)}
+          onAdd={() => setUploadOpen(true)}
+        />
+      ) : null}
 
       {examineCard ? (
         <ExamineView
@@ -248,7 +399,7 @@ export default function App() {
           onDelete={(card) => void handleDelete(card)}
           onPrevious={examineIndex > 0 ? () => goExamine(examineIndex - 1) : undefined}
           onNext={
-            examineIndex >= 0 && examineIndex < cards.length - 1
+            examineIndex >= 0 && examineIndex < packCards.length - 1
               ? () => goExamine(examineIndex + 1)
               : undefined
           }
@@ -257,9 +408,24 @@ export default function App() {
 
       {uploadOpen ? (
         <UploadDialog
+          packId={currentPackId ?? ''}
+          packName={currentPack?.name ?? ''}
           presets={presets}
           onClose={() => setUploadOpen(false)}
           onCreated={handleCreated}
+          notify={notify}
+        />
+      ) : null}
+
+      {packDialogOpen ? (
+        <PackDialog
+          packs={displayedPacks}
+          currentPackId={currentPackId}
+          onSelect={handlePackSelect}
+          onCreate={handlePackCreate}
+          onRename={handlePackRename}
+          onDelete={handlePackDelete}
+          onClose={() => setPackDialogOpen(false)}
           notify={notify}
         />
       ) : null}

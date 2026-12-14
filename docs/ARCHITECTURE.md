@@ -33,7 +33,8 @@ Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack �
 | `users` | `id`、`qq_open_id` 唯一、`nickname`、`avatar_url` | QQ 号是唯一身份 |
 | `sessions` | `id`（token 哈希）、`user_id`、`expires_at` | HttpOnly Cookie 只保存原始 token |
 | `login_attempts` | `token`、`mode`、`status`、`qrsig`、`ptqrtoken`、`qq_uin` | 扫码会话，10 分钟过期 |
-| `cards` | 标题、日期、`holo` 镀层标记、正面/背面 mime、尺寸、BLOB | 图片与元数据同表，删除级联 |
+| `cards` | 标题、日期、`pack_id` 所属卡包、`holo` 镀层标记、正面/背面 mime、尺寸、BLOB | 图片与元数据同表，删除级联 |
+| `packs` | `id`、`user_id`、`name`、`created_at` | 卡包（相册），按用户级联删除；每个用户至少保留一个 |
 | `crop_presets` | `name`、`quad`（归一化四角 JSON）、`created_at` | 自定义裁切模式，按用户级联删除 |
 
 会话默认永久（`SESSION_DAYS=0`，Cookie 400 天滚动续期）；登录尝试 10 分钟；图片最大 8MB，请求体最大 24MB。
@@ -73,8 +74,8 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 
 - `PATCH /api/cards/:id` 只更新标题与日期；校验与创建一致。
 - 端详左上角菜单提供编辑/删除；编辑用轻量弹窗，删除先确认，再播放缩小淡出动画。
-- 端详屏幕左右两侧提供上一张/下一张玻璃按钮，按当前卡片列表顺序切换；到列表两端时禁用。
-- 主页顶栏的菜单按钮打开对话层，提供「自定义裁切模式」管理与「退出登录」；退出仍需二次确认。
+- 端详屏幕左右两侧提供上一张/下一张玻璃按钮，按当前卡包列表顺序切换；到列表两端时禁用。
+- 设置页承接 QQ 头像昵称与「收藏匣」内容（自定义裁切模式、退出登录）；退出仍需二次确认。
 - 牌山 → 端详使用共享元素过渡：记录源卡的中心、未旋转宽高与角度，端详卡从该位置旋转、平移、缩放到位。
 
 ## 6. 卡面检测与拉正
@@ -103,3 +104,12 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - 静态资源路径规范化，禁止越出 `apps/server/dist/client`。
 - 响应带 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 等头。
 - 图片读取校验 `userId`，避免横向越权。
+
+## 9. 卡包、底部导航与设置页
+
+- `packs` 表保存卡包元数据，`cards.pack_id` 外键指向所属卡包（`ON DELETE CASCADE`）。迁移只新增可空列以兼容已有数据；服务端在首次读取卡包/卡片或创建卡片时通过内存合并的 `ensureDefaultPack(userId)` 创建「默认卡包」，并把 `pack_id IS NULL` 的旧卡片迁入，避免并发请求建出重复默认卡包。
+- 卡包接口：`GET /api/packs` 返回按创建时间排序的卡包及各自卡片数；`POST /api/packs`、`PATCH /api/packs/:id` 校验名称 1–24 字符；`DELETE /api/packs/:id` 拒绝删除最后一个卡包，并连同包内卡片一起删除。`GET /api/cards` 支持 `?packId=` 过滤，`POST /api/cards` 接受 `packId`，省略时落入默认卡包。
+- 前端始终按当前卡包过滤本地卡片元数据；当前卡包 id 存在 `localStorage`，无效时回退到列表中的第一个卡包。切换卡包会重新挂载手牌环，从该卡包第一张开始展示。
+- 底部 `BottomTabbar` 由三个同高（48px）的 Liquid Glass 控件组成：左侧 `GlassButton`（图标按钮，打开卡包管理）、中间 `GlassTabs`（`卡片 | 设置` 分段）、右侧玫瑰色 `GlassButton`（`+`，打开收录面板）；间距 8px，玻璃仍只落在控件上。端详打开时 tabbar 不渲染。
+- 卡包管理使用普通 `.panel` 面板与玻璃控件：顶部新建输入 + 按钮，列表行显示卡包图标、名称、卡片数与当前标记，行尾为重命名/删除图标按钮；重命名与删除确认走 `GlassDialog`。
+- 设置页 `SettingsScreen` 是普通可滚动页面，吸收原顶栏右侧的头像、昵称与收藏匣入口；顶栏右侧仅保留当前卡包名称标签。

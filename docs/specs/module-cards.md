@@ -10,20 +10,21 @@
 
 - `id`：UUID
 - `user_id`：外键，级联删除
+- `pack_id`：所属卡包，可空外键指向 `packs.id`（`ON DELETE CASCADE`）；响应中始终解析为具体卡包
 - `title`、`card_date`（ISO 日期）
 - `holo`：`0/1`，镀层标记，默认 `0`；决定端详时是否渲染彩光
 - `front_mime/front_width/front_height/front_data`
 - `back_mime/back_width/back_height/back_data`（可空）
 - `created_at`
 
-列表接口不返回 BLOB，只返回图片 URL 与尺寸。
+列表接口不返回 BLOB，只返回图片 URL、尺寸与所属 `packId`。
 
 ## 接口
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/cards` | 当前用户的卡片，按 `card_date` 倒序，同日按创建时间倒序 |
-| POST | `/api/cards` | 创建；校验标题、日期、`holo` 与两张图片 |
+| GET | `/api/cards` | 当前用户的卡片；`?packId=` 时只返回该卡包；按 `card_date` 倒序，同日按创建时间倒序 |
+| POST | `/api/cards` | 创建；校验标题、日期、`holo` 与两张图片；可带 `packId`，省略时收入默认卡包 |
 | PATCH | `/api/cards/:id` | 更新标题、日期与镀层；不传 `holo` 时保持原值，只能改自己的卡片 |
 | DELETE | `/api/cards/:id` | 只能删除自己的卡片 |
 | GET/HEAD | `/media/:cardId/:side` | `side` 为 `front` 或 `back`，需登录 |
@@ -59,3 +60,4 @@
 - 刷新后藏品仍在。
 - 两次点击删除后，列表与图片接口都不可再取到。
 - 损坏的 data URL 不会创建卡片。
+- 指定 `packId` 创建的卡片只出现在该卡包的查询结果中；未指定时进入默认卡包。

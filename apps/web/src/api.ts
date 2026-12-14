@@ -4,6 +4,7 @@ import type {
   CropPreset,
   CropQuad,
   CropResult,
+  PackMeta,
   QrStatus,
   User,
 } from '@cardvault/shared/types'
@@ -52,8 +53,12 @@ export const api = {
   devLogin: () => request<{ user: User }>('/api/auth/dev/login', { method: 'POST' }),
   directLoginUrl: () => request<{ url: string }>('/api/auth/direct', { method: 'POST' }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
-  cards: () => request<{ cards: CardMeta[] }>('/api/cards'),
+  cards: (packId?: string | null) =>
+    request<{ cards: CardMeta[] }>(
+      packId ? `/api/cards?packId=${encodeURIComponent(packId)}` : '/api/cards',
+    ),
   createCard: (input: {
+    packId?: string
     title: string
     cardDate: string
     holo: boolean
@@ -67,6 +72,19 @@ export const api = {
     }),
   deleteCard: (id: string) =>
     request<void>(`/api/cards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  packs: () => request<{ packs: PackMeta[] }>('/api/packs'),
+  createPack: (name: string) =>
+    request<{ pack: PackMeta }>('/api/packs', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  renamePack: (id: string, name: string) =>
+    request<{ pack: PackMeta }>(`/api/packs/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  deletePack: (id: string) =>
+    request<void>(`/api/packs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   cropPresets: () => request<{ presets: CropPreset[] }>('/api/crop-presets'),
   createCropPreset: (input: { name: string; quad: CropQuad }) =>
     request<{ preset: CropPreset }>('/api/crop-presets', {

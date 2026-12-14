@@ -21,6 +21,8 @@ type Step = 'pick' | 'crop' | 'details'
 type Side = 'front' | 'back'
 
 interface UploadDialogProps {
+  packId: string
+  packName: string
   presets: CropPreset[]
   onClose: () => void
   onCreated: (card: CardMeta) => void
@@ -39,7 +41,14 @@ const STEP_OPTIONS = [
   { value: 'details', label: '题名' },
 ]
 
-export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDialogProps) {
+export function UploadDialog({
+  packId,
+  packName,
+  presets,
+  onClose,
+  onCreated,
+  notify,
+}: UploadDialogProps) {
   const [step, setStep] = useState<Step>('pick')
   const [cropSide, setCropSide] = useState<Side>('front')
   const [front, setFront] = useState<PreparedImage | null>(null)
@@ -175,6 +184,7 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
     setError('')
     try {
       const { card } = await api.createCard({
+        packId,
         title: title.trim(),
         cardDate: date,
         holo,
@@ -199,7 +209,9 @@ export function UploadDialog({ presets, onClose, onCreated, notify }: UploadDial
         <header className="sheet-head">
           <div className="sheet-heading">
             <span className="sheet-title">{meta.title}</span>
-            <span className="sheet-sub">{meta.sub}</span>
+            <span className="sheet-sub">
+              {step === 'pick' ? `收入「${packName}」 · 正面必填，背面可选` : meta.sub}
+            </span>
           </div>
           <div className="sheet-head-actions">
             <div className="step-pills">

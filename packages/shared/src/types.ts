@@ -12,6 +12,8 @@ export interface CardImageMeta {
 
 export interface CardMeta {
   id: string
+  /** 所属卡包 */
+  packId: string
   title: string
   cardDate: string
   createdAt: number
@@ -19,6 +21,14 @@ export interface CardMeta {
   holo: boolean
   front: CardImageMeta
   back: CardImageMeta | null
+}
+
+/** 卡包：相当于相册，用户在不同卡包中收纳卡片 */
+export interface PackMeta {
+  id: string
+  name: string
+  createdAt: number
+  cardCount: number
 }
 
 export interface CropResult {

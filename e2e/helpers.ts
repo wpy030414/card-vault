@@ -22,10 +22,16 @@ export async function resetCards(page: Page): Promise<void> {
 export async function addCard(
   page: Page,
   title: string,
-  options: { withBack?: boolean; holo?: boolean } = {},
-): Promise<{ id: string; title: string; back: { url: string } | null; front: { url: string; width: number; height: number } }> {
+  options: { withBack?: boolean; holo?: boolean; packId?: string } = {},
+): Promise<{
+  id: string
+  packId: string
+  title: string
+  back: { url: string } | null
+  front: { url: string; width: number; height: number }
+}> {
   return page.evaluate(
-    async ({ title, withBack, holo }) => {
+    async ({ title, withBack, holo, packId }) => {
       const make = (label: string, back: boolean) => {
         const canvas = document.createElement('canvas')
         canvas.width = 600
@@ -79,6 +85,7 @@ export async function addCard(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(packId ? { packId } : {}),
           title,
           cardDate: '2026-01-01',
           holo,
@@ -90,7 +97,12 @@ export async function addCard(
       if (!response.ok) throw new Error(payload.error ?? '创建测试卡片失败')
       return payload.card
     },
-    { title, withBack: Boolean(options.withBack), holo: Boolean(options.holo) },
+    {
+      title,
+      withBack: Boolean(options.withBack),
+      holo: Boolean(options.holo),
+      packId: options.packId ?? '',
+    },
   )
 }
 
@@ -101,9 +113,27 @@ export async function resetPresets(page: Page): Promise<void> {
   }
 }
 
+export async function resetPacks(page: Page): Promise<void> {
+  const payload = await page.evaluate(() => fetch('/api/packs').then((response) => response.json()))
+  // 保留最早的默认卡包，删掉其余测试卡包（其中的卡片随卡包一并删除）
+  for (const pack of (payload.packs as Array<{ id: string }>).slice(1)) {
+    await page.evaluate((id) => fetch(`/api/packs/${id}`, { method: 'DELETE' }), pack.id)
+  }
+}
+
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByRole('radio', { name: '设置' }).click()
+  await expect(page.locator('.settings-screen')).toBeVisible()
+}
+
+export async function openCards(page: Page): Promise<void> {
+  await page.getByRole('radio', { name: '卡片' }).click()
+  await expect(page.locator('.vault')).toBeVisible()
+}
+
 export async function openPresetManager(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '收藏匣菜单' }).click()
-  await page.getByRole('button', { name: '自定义裁切模式' }).click()
+  await openSettings(page)
+  await page.getByRole('button', { name: /自定义裁切模式/ }).click()
   await expect(page.getByRole('dialog', { name: '自定义裁切模式' })).toBeVisible()
 }
 

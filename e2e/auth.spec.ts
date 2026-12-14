@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginDev } from './helpers.ts'
+import { loginDev, openSettings } from './helpers.ts'
 
 test.describe('登录与访问控制', () => {
   test('未登录时看不到圆环，接口返回 401', async ({ page, request }) => {
@@ -9,19 +9,20 @@ test.describe('登录与访问控制', () => {
 
     expect((await request.get('/api/me')).status()).toBe(401)
     expect((await request.get('/api/cards')).status()).toBe(401)
+    expect((await request.get('/api/packs')).status()).toBe(401)
     expect((await request.get('/api/crop-presets')).status()).toBe(401)
     expect((await request.get('/media/00000000-0000-0000-0000-000000000000/front')).status()).toBe(401)
   })
 
   test('开发登录后刷新保持会话，退出后立即失效', async ({ page }) => {
     await loginDev(page)
-    await expect(page.getByRole('button', { name: /收录新卡|收录第一张卡/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: '收录新卡' })).toBeVisible()
 
     await page.reload()
     await expect(page.locator('.vault')).toBeVisible()
 
-    await page.getByRole('button', { name: '收藏匣菜单' }).click()
-    await page.getByRole('button', { name: '退出登录' }).click()
+    await openSettings(page)
+    await page.getByRole('button', { name: '退出登录', exact: true }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: '退出登录' }).click()
     await expect(page.getByText('使用 QQ 登录 CardVault')).toBeVisible()
     expect((await page.request.get('/api/me')).status()).toBe(401)
