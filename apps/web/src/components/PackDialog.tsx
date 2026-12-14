@@ -3,7 +3,6 @@ import type { PackMeta } from '@cardvault/shared/types'
 import { GlassButton } from '@/components/liquid-glass'
 import {
   GlassDialog,
-  GlassDialogClose,
   GlassDialogContent,
   GlassDialogDescription,
   GlassDialogFooter,
@@ -103,12 +102,13 @@ export function PackDialog({
 
   const confirmDelete = async () => {
     if (!deleteTarget || deleting) return
+    const target = deleteTarget
     setDeleting(true)
     try {
-      await onDelete(deleteTarget)
+      await onDelete(target)
+      setDeleteTarget(null)
     } catch (error) {
       notify(error instanceof Error ? error.message : '删除失败', 'error')
-      throw error
     } finally {
       setDeleting(false)
     }
@@ -289,11 +289,10 @@ export function PackDialog({
       </GlassDialog>
 
       <GlassDialog
-        alert
         dismissible={false}
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null)
+          if (!open && !deleting) setDeleteTarget(null)
         }}
       >
         <GlassDialogContent>
@@ -304,15 +303,23 @@ export function PackDialog({
               : '这个卡包是空的，删除后无法恢复。'}
           </GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose className="dialog-cancel-btn">取消</GlassDialogClose>
-            <GlassDialogClose
-              variant="solid"
-              className="dialog-primary"
+            <button
+              type="button"
+              className="dialog-cancel-btn"
               disabled={deleting}
-              action={() => confirmDelete()}
+              onClick={() => setDeleteTarget(null)}
+            >
+              取消
+            </button>
+            <GlassButton
+              material="tinted"
+              size="lg"
+              className="dialog-primary bg-rose-deep text-white"
+              disabled={deleting}
+              onClick={() => void confirmDelete()}
             >
               {deleting ? '删除中…' : '确认删除'}
-            </GlassDialogClose>
+            </GlassButton>
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>

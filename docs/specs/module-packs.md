@@ -51,7 +51,7 @@
   - 顶部是「新卡包名称」`GlassInput` 与「新建卡包」主按钮；创建成功后 toast 提示并切换到新卡包、关闭面板。
   - 列表每行显示卡包图标、名称、`N 张卡片` 与「当前」标记；点击整行切换到该卡包。
   - 行尾提供「重命名卡包 <name>」与「删除卡包 <name>」玻璃图标按钮；只剩一个卡包时删除按钮禁用。
-  - 重命名使用 `GlassDialog` 表单；删除使用 `GlassDialog alert` 二次确认，并说明包内的 N 张卡片会一并删除。
+  - 重命名使用 `GlassDialog` 表单；删除使用 Liquid Glass `GlassDialog` 二次确认（实色取消 + 玫瑰色 `GlassButton` 确认），并说明包内的 N 张卡片会一并删除。
   - 卡包面板、重命名与删除弹窗都只能通过界面按钮退出：点击外部与 Esc 不关闭；取消按钮为实色 `.dialog-cancel-btn`。
   - 重命名/删除弹窗打开时暂不渲染下层面板，避免下层 Liquid Glass 控件的光/折射干扰上层弹窗。
 - 当前卡包 id 写入 `localStorage`（`cardvault.pack`）；刷新后若仍有效则恢复，否则回退到第一个卡包。
