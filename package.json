@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n server,web -c yellow,cyan \"pnpm --filter @cardvault/server dev\" \"wait-on tcp:127.0.0.1:${PORT:-52188} && pnpm --filter @cardvault/web dev\"",
+    "dev": "concurrently -k -n server,web -c yellow,cyan \"pnpm --filter @cardvault/server dev\" \"node scripts/wait-api.mjs && pnpm --filter @cardvault/web dev\"",
     "build": "pnpm --filter @cardvault/server build && pnpm --filter @cardvault/web build",
     "start": "pnpm --filter @cardvault/server start",
     "test": "pnpm test:e2e",
