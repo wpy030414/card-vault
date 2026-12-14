@@ -34,7 +34,7 @@ test.describe('卡包与底部导航', () => {
     await page.getByRole('button', { name: '新建卡包' }).click()
     await expect(page.locator('.toast')).toContainText('游戏王')
     await expect(packSheet).toHaveCount(0)
-    await expect(page.locator('.vault-pack-tag')).toContainText('游戏王')
+    await expect(page.locator('.ring-pack-chip')).toContainText('游戏王')
 
     const photo = await makeCardPhoto(page)
     await openUpload(page)
@@ -63,7 +63,7 @@ test.describe('卡包与底部导航', () => {
     // 切回默认卡包：看不到「游戏王」里的卡片
     await page.getByRole('button', { name: '切换卡包' }).click()
     await page.getByRole('button', { name: '切换到卡包 默认卡包' }).click()
-    await expect(page.locator('.vault-pack-tag')).toContainText('默认卡包')
+    await expect(page.locator('.ring-pack-chip')).toContainText('默认卡包')
     await expect(page.locator('.ring-card')).toHaveCount(0)
     await expect(page.getByText('匣中尚无藏品')).toBeVisible()
 
@@ -72,7 +72,7 @@ test.describe('卡包与底部导航', () => {
     await page.getByRole('button', { name: '切换到卡包 游戏王' }).click()
     await expect(page.locator('.ring-card')).toHaveCount(1)
     await page.reload()
-    await expect(page.locator('.vault-pack-tag')).toContainText('游戏王')
+    await expect(page.locator('.ring-pack-chip')).toContainText('游戏王')
     await expect(page.locator('.ring-card')).toHaveCount(1)
   })
 
@@ -128,13 +128,54 @@ test.describe('卡包与底部导航', () => {
     await loginDev(page)
     await openSettings(page)
     await expect(page.locator('.settings-profile')).toContainText('人')
-    await expect(page.locator('.settings-profile')).toContainText('QQ 账号')
+    await expect(page.locator('.settings-screen')).not.toContainText('CardVault')
+    await expect(page.locator('.settings-screen')).not.toContainText('收藏匣')
     await expect(page.getByRole('button', { name: /自定义裁切模式/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: '退出登录', exact: true })).toBeVisible()
+    const security = page.locator('.settings-section').filter({ hasText: '登录与安全' })
+    await expect(security.getByRole('button', { name: '退出登录', exact: true })).toBeVisible()
     await expect(page.locator('.vault')).toHaveCount(0)
     await expect(page.locator('.bottom-tabbar')).toBeVisible()
 
     await openCards(page)
     await expect(page.locator('.vault')).toBeVisible()
+  })
+
+  test('端详编辑可以把卡片移动到其他卡包', async ({ page }) => {
+    await loginDev(page)
+    await resetCards(page)
+    await resetPacks(page)
+    await page.reload()
+    await expect(page.locator('.vault')).toBeVisible()
+
+    const created = await page.request.post('/api/packs', { data: { name: '目标卡包' } })
+    expect(created.status()).toBe(201)
+    const target = ((await created.json()) as { pack: { id: string } }).pack
+    await addCard(page, '搬家测试卡')
+    await page.reload()
+    await expect(page.locator('.ring-card')).toHaveCount(1)
+
+    await page.locator('.ring-card').first().click()
+    await expect(page.locator('.examine')).toBeVisible()
+    await page.getByRole('button', { name: '卡片菜单' }).click()
+    await page.getByRole('menuitem', { name: '编辑' }).click()
+    const dialog = page.getByRole('dialog', { name: '编辑卡片' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('combobox', { name: '卡包' }).click()
+    await page.getByRole('option', { name: '目标卡包' }).click()
+    await dialog.getByRole('button', { name: '保存', exact: true }).click()
+
+    await expect(page.locator('.toast')).toContainText('已移到「目标卡包」')
+    await expect(page.locator('.examine')).toHaveCount(0)
+    await expect(page.locator('.ring-card')).toHaveCount(0)
+
+    const stored = await page.evaluate(() =>
+      fetch('/api/cards').then((response) => response.json()),
+    )
+    expect(stored.cards).toHaveLength(1)
+    expect(stored.cards[0].packId).toBe(target.id)
+
+    await page.getByRole('button', { name: '切换卡包' }).click()
+    await page.getByRole('button', { name: '切换到卡包 目标卡包' }).click()
+    await expect(page.locator('.ring-card')).toHaveCount(1)
   })
 })

@@ -46,6 +46,7 @@ function smoothstep(from: number, to: number, value: number): number {
 }
 
 interface RingStageProps {
+  packName: string
   cards: CardMeta[]
   resetKey: number
   isExamining: boolean
@@ -54,6 +55,7 @@ interface RingStageProps {
 }
 
 export function RingStage({
+  packName,
   cards,
   resetKey,
   isExamining,
@@ -558,13 +560,17 @@ export function RingStage({
               </GlassButton>
             </GlassCard>
           </div>
-        ) : (
-          <div className="ring-progress">
+        ) : null}
+        <div className="ring-progress">
+          <span className="ring-pack-chip" title={packName}>
+            <span className="ring-pack-name">{packName}</span>
+          </span>
+          {cards.length > 0 ? (
             <span className="ring-progress-count" ref={progressTextRef}>
               1/{cards.length}
             </span>
-          </div>
-        )}
+          ) : null}
+        </div>
       </div>
 
       {pull ? (

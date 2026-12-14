@@ -2,20 +2,20 @@
 
 > 私人卡牌收藏 · QQ 扫码登录 · 暖粉拟物界面
 
-CardVault 是一个只属于自己的卡牌收藏匣：用 QQ 扫码开门，把拍下来的卡面自动拉正、收进 SQLite，然后在屏幕平面上像手牌一样铺开、拨动、端详。
+CardVault 是一个只属于自己的卡牌收藏匣：用 QQ 扫码、账密或通行密钥开门，把拍下来的卡面自动拉正、收进 SQLite，然后在屏幕平面上像手牌一样铺开、拨动、端详。
 
 ## 能做什么
 
-- **QQ 扫码登录**：登录页只有一张纸质二维码卡片，直连腾讯网页 QQ 登录，无需申请 QQ 应用凭据；未登录无法访问任何藏品接口。
+- **多种登录方式（可配置）**：基于 `@homurajs/auth`，默认开启 QQ 扫码、账密与通行密钥（WebAuthn）；可用环境变量分别关闭，可配置初始账密账号或开放自助注册，设置页还能为当前账号绑定用户名/密码与管理通行密钥。
 - **自动找卡面**：上传照片后自动寻找画面中最大的近似圆角矩形，透视、倾斜都会被拉正；四角可以手动微调，也可以直接使用整张照片。
 - **卡包分册**：像相册一样把卡片收进不同卡包；底部 Liquid Glass tabbar 左侧切换/新建/重命名/删除卡包，中间在「卡片 / 设置」间切换，右侧一键收录新卡。旧卡片自动归入「默认卡包」，刷新后记得上次选择的卡包。
-- **自定义裁切模式**：同一拍摄位置的照片只需框一次四角并命名保存；之后在裁切页「整图」右侧点一下，就把同样的相对落点套到新照片上。模式在「设置」页的收藏匣里管理。
+- **自定义裁切模式**：同一拍摄位置的照片只需框一次四角并命名保存；之后在裁切页「整图」右侧点一下，就把同样的相对落点套到新照片上。模式在「设置」页管理。
 - **一卡一面或两面**：正面必填，背面可选；端详时轻点卡面即可翻面。
-- **屏面手牌环**：当前卡包的卡片排列在屏幕平面上的同一段圆弧里，像一只手捏着扑克牌；快速拨动让牌环转起来，轻点停驻，上滑把某张牌拉到眼前。底部只显示「当前/总数」进度。
-- **端详与编辑**：轻点卡面翻面；左上角菜单可以编辑标题与日期，或删除卡片。
-- **设置页**：承接 QQ 头像与昵称，以及「收藏匣」里的自定义裁切模式与退出登录（退出前仍需二次确认）。
+- **屏面手牌环**：当前卡包的卡片排列在屏幕平面上的同一段圆弧里，像一只手捏着扑克牌；快速拨动让牌环转起来，轻点停驻，上滑把某张牌拉到眼前。底部显示当前卡包 chip 与「当前/总数」进度。
+- **端详与编辑**：轻点卡面翻面；左上角菜单可以编辑标题、日期与所属卡包（把卡片移动到其他卡包），或删除卡片。
+- **设置页**：承接 QQ 头像与昵称，提供「登录与安全」（用户名、密码、通行密钥，末尾为退出登录）与自定义裁切模式入口；退出前仍需二次确认。
 - **常驻彩光**：卡面始终覆着一层很淡的镭射彩光；手机转动时，光斑随陀螺仪在卡面上游走。摇一摇会让卡片轻轻变形、彩光变亮。
-- **单文件持久化**：所有用户、会话、卡包、卡片与图片都落在 `DATA_DIR/vault.db` 一个 SQLite 文件里。
+- **单文件持久化**：所有用户、凭证、会话、卡包、卡片与图片都落在 `DATA_DIR/vault.db` 一个 SQLite 文件里。
 
 ## 技术栈
 
@@ -25,7 +25,7 @@ CardVault 是一个只属于自己的卡牌收藏匣：用 QQ 扫码开门，把
 | 样式 | Tailwind CSS v4 + Liquid Glass 控件层，暖粉主题，3D 翻面与 CSS 变量驱动的彩光 |
 | 后端 | Hono + `@hono/node-server`，开发时 Node 直接运行 TypeScript，生产用 vp pack 打包 |
 | 数据 | `@homurajs/db` + Drizzle ORM + `node:sqlite` |
-| 登录 | 腾讯网页 QQ 扫码（ptlogin2），服务端持有 `qrsig` 轮询 |
+| 登录 | `@homurajs/auth`（SessionManager + PasswordProvider + WebAuthProvider）与 `@simplewebauthn/browser`；腾讯网页 QQ 扫码（ptlogin2） |
 | 构建 | vp（Vite+）：`vp dev` / `vp build` / `vp pack` / `vp check` |
 | 测试 | Playwright E2E（真实构建 + 真实 SQLite） |
 
@@ -79,7 +79,15 @@ pnpm db:generate    # 由 apps/server/src/schema.ts 生成 SQLite 迁移
 | `WEB_HOST` | `0.0.0.0` | Vite 监听地址 |
 | `VITE_API_TARGET` | 跟随 `PORT` | 开发代理目标 |
 | `DEV_AUTH` | 空 | `1` 时开启本地开发登录 |
-| `SESSION_DAYS` | `0` | 登录会话有效期（天），`0` 表示永久 |
+| `AUTH_QQ_ENABLED` | `1` | 开启 QQ 扫码登录 |
+| `AUTH_PASSWORD_ENABLED` | `1` | 开启账密登录与设置页账密管理 |
+| `AUTH_PASSKEY_ENABLED` | `1` | 开启通行密钥（WebAuthn）登录与管理 |
+| `AUTH_ALLOW_REGISTER` | `0` | `1` 时登录页允许自助注册账密账号 |
+| `AUTH_BOOTSTRAP_USERNAME` / `AUTH_BOOTSTRAP_PASSWORD` | 空 | 启动时确保该账密账号存在并设置密码（密码至少 8 位） |
+| `AUTH_SESSION_SECRET` | 空 | 会话 HS256 密钥（≥ 32 字符）；留空自动生成到 `DATA_DIR/.auth-secret` |
+| `AUTH_ACCESS_TTL_SEC` | `7200` | access JWT 有效期（秒），过期由 refresh Cookie 透明续期 |
+| `SESSION_DAYS` | `0` | 登录会话有效期（天），`0` 表示永久（refresh 400 天滚动轮换） |
+| `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGINS` | 派生 | 通行密钥 RP ID 与允许 origin（逗号分隔）；默认按 `PUBLIC_URL` 推导 |
 | `DATA_DIR` | `./data` | SQLite 与数据文件目录 |
 | `QQ_APP_ID` / `QQ_APP_KEY` | 空 | 可选的官方 QQ 互联跳转登录 |
 
@@ -111,12 +119,13 @@ docs/                      PRD、架构、决策与模块规格（specs/）
 ## 数据与隐私
 
 - 图片以 BLOB 存在 `cards` 表，通过带登录校验的 `/media/:cardId/:side` 输出。
-- 会话 token 只把 SHA-256 哈希写进数据库，Cookie 为 HttpOnly + SameSite=Lax；默认永久有效并在每次打开页面时续期，退出登录会立即删除服务端会话。
-- QQ 身份由腾讯登录服务确认；服务端不保存 QQ 密码，也不依赖第三方 OAuth 应用。
+- 认证统一走 `@homurajs/auth`：账密用 scrypt 哈希；通行密钥只存公钥与 counter；会话为短期 HS256 access JWT（`cv_access`）与数据库只存 SHA-256 的轮换 refresh token（`cv_refresh`），Cookie 均为 HttpOnly + SameSite=Lax；退出登录立即吊销当前会话族。
+- QQ 身份由腾讯登录服务确认，服务端不保存 QQ 密码；在 `oidc_identity_links` 中以 provider `qq` 关联本地用户。
 - 删除卡片会同时删除正反面图片与会话外的所有关联数据。
 
 ## 已知边界
 
 - 腾讯网页扫码属于公开网页登录通道，接口可能随腾讯调整而变化；若不可用，可改用可选的官方 QQ 互联参数。
+- 通行密钥要求浏览器处于安全上下文（HTTPS 或 localhost），RP ID 必须与访问域名匹配；局域网 IP 访问时请配置 `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGINS`。
 - 彩光在 iOS 上会在首次触碰卡面时申请 DeviceOrientation 权限；Android 通常直接可用。
 - 相机直出的 HEIC 若浏览器无法解码，需要先在相册中导出为 JPEG。

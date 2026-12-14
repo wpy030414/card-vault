@@ -219,10 +219,23 @@ export async function updateCard(
     throw new HttpError(400, '日期格式应为 YYYY-MM-DD', 'invalid_date')
   }
   const holo = typeof body.holo === 'boolean' ? (body.holo ? 1 : 0) : undefined
+  let nextPackId: string | undefined
+  if (body.packId !== undefined) {
+    if (typeof body.packId !== 'string' || !body.packId.trim()) {
+      throw new HttpError(400, '卡包参数不合法', 'invalid_pack')
+    }
+    nextPackId = body.packId.trim()
+    await requireOwnedPack(userId, nextPackId)
+  }
   const defaultPack = await ensureDefaultPack(userId)
   const rows = await db()
     .update(cards)
-    .set({ title, cardDate, ...(holo === undefined ? {} : { holo }) })
+    .set({
+      title,
+      cardDate,
+      ...(holo === undefined ? {} : { holo }),
+      ...(nextPackId === undefined ? {} : { packId: nextPackId }),
+    })
     .where(and(eq(cards.id, cardId), eq(cards.userId, userId)))
     .returning({
       id: cards.id,

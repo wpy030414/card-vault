@@ -3,14 +3,17 @@ import { config } from './config.ts'
 
 let database: SqliteDatabase | null = null
 
-/** 打开 SQLite、开启 WAL/外键并执行 drizzle 迁移（幂等） */
+/** 打开 SQLite、执行 drizzle 迁移（幂等），再开启外键约束 */
 export async function initDb(): Promise<SqliteDatabase> {
   if (database) return database
   const db = createSqliteDb({ dialect: 'sqlite', path: config.dbPath })
   db.$client.exec('PRAGMA journal_mode = WAL;')
-  db.$client.exec('PRAGMA foreign_keys = ON;')
+  // 迁移期间关闭外键：SQLite 重建表（DROP/RENAME users）时不会触发级联删除子表数据；
+  // 迁移在事务中完成后再开启，运行时继续强制外键与级联。
+  db.$client.exec('PRAGMA foreign_keys = OFF;')
   db.$client.exec('PRAGMA busy_timeout = 5000;')
   await runMigrations(db, config.migrationsDir)
+  db.$client.exec('PRAGMA foreign_keys = ON;')
   database = db
   return db
 }

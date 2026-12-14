@@ -17,78 +17,6 @@
     radial-gradient(90% 34% at 50% 88%, rgba(232, 146, 156, 0.2), transparent 74%);
 }
 
-.vault-topbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: max(16px, env(safe-area-inset-top)) clamp(16px, 3.4vw, 40px) 0;
-  transition:
-    opacity 0.5s,
-    transform 0.5s;
-}
-
-.vault-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.vault-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  color: #fff;
-  background: linear-gradient(155deg, #c27a86, var(--rose-deep));
-  box-shadow:
-    0 8px 18px rgba(166, 79, 92, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.vault-brand-name {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--ink);
-  user-select: none;
-}
-
-.vault-pack-tag {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: min(44vw, 260px);
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(166, 79, 92, 0.16);
-  background: rgba(255, 250, 249, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--ink-dim);
-}
-
-.vault-pack-tag svg {
-  flex: none;
-  color: var(--rose-deep);
-}
-
-.vault-pack-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-}
-
 /* ── 屏面手牌环 ─────────────────────────────────────── */
 
 .ring-stage {
@@ -333,15 +261,40 @@
   bottom: calc(84px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 28;
-  display: grid;
-  justify-items: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
   pointer-events: none;
   transition:
     opacity 0.4s,
     transform 0.4s;
 }
 
+.ring-pack-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(42vw, 220px);
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 250, 249, 0.62);
+  border: 1px solid rgba(166, 79, 92, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.ring-pack-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ring-progress-count {
+  flex: none;
   padding: 6px 13px;
   border-radius: 999px;
   font-family: var(--font-mono);
@@ -364,7 +317,7 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  padding: 88px 20px 104px;
+  padding: 48px 20px 104px;
   pointer-events: none;
 }
 
@@ -439,12 +392,6 @@
   filter: blur(6px);
 }
 
-.vault.is-examining .vault-topbar {
-  opacity: 0;
-  transform: translateY(-12px);
-  pointer-events: none;
-}
-
 .vault.is-examining .ring-track,
 .vault.is-examining .ring-aura {
   opacity: 0;
@@ -456,7 +403,7 @@
     bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
-  .vault-pack-tag {
+  .ring-pack-chip {
     max-width: 46vw;
   }
 }

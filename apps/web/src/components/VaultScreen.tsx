@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import type { CardMeta, CardOrigin } from '@cardvault/shared/types'
 import { RingStage } from './RingStage'
-import { IconPack, IconVault } from './icons'
 
 interface VaultScreenProps {
   packName: string
@@ -40,21 +39,8 @@ export function VaultScreen({
 
   return (
     <div className={`vault${isExamining ? ' is-examining' : ''}`}>
-      <header className="vault-topbar">
-        <div className="vault-brand">
-          <span className="vault-brand-mark" aria-hidden="true">
-            <IconVault size={19} />
-          </span>
-          <span className="vault-brand-name">CardVault</span>
-        </div>
-
-        <div className="vault-pack-tag" title={packName}>
-          <IconPack size={15} />
-          <span className="vault-pack-name">{packName}</span>
-        </div>
-      </header>
-
       <RingStage
+        packName={packName}
         cards={cards}
         resetKey={resetKey}
         isExamining={isExamining}

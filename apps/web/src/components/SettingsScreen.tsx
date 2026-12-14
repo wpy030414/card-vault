@@ -8,30 +8,30 @@ import {
   GlassDialogFooter,
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
-import { IconChevronRight, IconCrop, IconLogout, IconVault } from './icons'
+import { AccountSecurityPanel } from './AccountSecurityPanel'
+import { IconChevronRight, IconCrop } from './icons'
 
 interface SettingsScreenProps {
   user: User
+  onUserUpdated: (user: User) => void
   onOpenCropPresets: () => void
   onLogout: () => void
+  notify: (message: string, kind?: 'ok' | 'error') => void
 }
 
-/** 设置页：承接头像与「收藏匣」里的裁切模式、退出登录 */
-export function SettingsScreen({ user, onOpenCropPresets, onLogout }: SettingsScreenProps) {
+/** 设置页：账号安全（账密 / 通行密钥）、裁切模式入口与退出登录 */
+export function SettingsScreen({
+  user,
+  onUserUpdated,
+  onOpenCropPresets,
+  onLogout,
+  notify,
+}: SettingsScreenProps) {
   const [logoutConfirm, setLogoutConfirm] = useState(false)
 
   return (
     <div className="settings-screen">
       <div className="settings-inner">
-        <header className="settings-head">
-          <div className="vault-brand">
-            <span className="vault-brand-mark" aria-hidden="true">
-              <IconVault size={19} />
-            </span>
-            <span className="vault-brand-name">CardVault</span>
-          </div>
-        </header>
-
         <main className="settings-main">
           <h1 className="settings-title">设置</h1>
 
@@ -39,14 +39,17 @@ export function SettingsScreen({ user, onOpenCropPresets, onLogout }: SettingsSc
             <UserAvatar user={user} />
             <div className="settings-profile-text">
               <strong>{user.nickname}</strong>
-              <span>QQ 账号</span>
+              <span>{user.username ? `账号 · ${user.username}` : 'QQ 账号'}</span>
             </div>
           </section>
 
-          <section className="settings-section" aria-labelledby="settings-vault-heading">
-            <h2 id="settings-vault-heading" className="settings-section-title">
-              收藏匣
-            </h2>
+          <AccountSecurityPanel
+            onUserUpdated={onUserUpdated}
+            onRequestLogout={() => setLogoutConfirm(true)}
+            notify={notify}
+          />
+
+          <section className="settings-section" aria-label="其他设置">
             <div className="settings-list panel">
               <button type="button" className="settings-row" onClick={onOpenCropPresets}>
                 <span className="settings-row-icon" aria-hidden="true">
@@ -60,19 +63,6 @@ export function SettingsScreen({ user, onOpenCropPresets, onLogout }: SettingsSc
                   <IconChevronRight size={16} />
                 </span>
               </button>
-              <div className="settings-divider" aria-hidden="true" />
-              <button
-                type="button"
-                className="settings-row is-danger"
-                onClick={() => setLogoutConfirm(true)}
-              >
-                <span className="settings-row-icon" aria-hidden="true">
-                  <IconLogout size={18} />
-                </span>
-                <span className="settings-row-text">
-                  <strong>退出登录</strong>
-                </span>
-              </button>
             </div>
           </section>
         </main>
@@ -80,9 +70,9 @@ export function SettingsScreen({ user, onOpenCropPresets, onLogout }: SettingsSc
 
       <GlassDialog alert open={logoutConfirm} onOpenChange={setLogoutConfirm}>
         <GlassDialogContent>
-          <GlassDialogTitle>要离开收藏匣吗？</GlassDialogTitle>
+          <GlassDialogTitle>要退出登录吗？</GlassDialogTitle>
           <GlassDialogDescription>
-            退出后需要重新扫码才能回来，匣里的卡片不会有任何变化。
+            退出后需要重新扫码或用其他方式登录才能回来，匣里的卡片不会有任何变化。
           </GlassDialogDescription>
           <GlassDialogFooter>
             <GlassDialogClose>取消</GlassDialogClose>

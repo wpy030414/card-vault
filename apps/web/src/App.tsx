@@ -240,14 +240,22 @@ export default function App() {
   }, [])
 
   const handleUpdate = useCallback(
-    async (card: CardMeta, patch: { title: string; cardDate: string; holo: boolean }) => {
+    async (
+      card: CardMeta,
+      patch: { title: string; cardDate: string; holo: boolean; packId?: string },
+    ) => {
       const result = await api.updateCard(card.id, patch)
       setCards((current) =>
         sortCards(current.map((item) => (item.id === card.id ? result.card : item))),
       )
-      notify('已保存')
+      if (result.card.packId !== card.packId) {
+        const targetName = packs.find((pack) => pack.id === result.card.packId)?.name
+        notify(targetName ? `《${result.card.title}》已移到「${targetName}」` : '已保存')
+      } else {
+        notify('已保存')
+      }
     },
-    [notify],
+    [notify, packs],
   )
 
   const handleDelete = useCallback(
@@ -316,6 +324,10 @@ export default function App() {
     setExamineOrigin(null)
   }, [])
 
+  const handleUserUpdated = useCallback((user: User) => {
+    setAuth({ status: 'authed', user })
+  }, [])
+
   const packCards = useMemo(
     () => cards.filter((card) => card.packId === currentPackId),
     [cards, currentPackId],
@@ -360,8 +372,10 @@ export default function App() {
       {view === 'settings' ? (
         <SettingsScreen
           user={auth.user}
+          onUserUpdated={handleUserUpdated}
           onOpenCropPresets={() => setPresetManagerOpen(true)}
           onLogout={() => void handleLogout()}
+          notify={notify}
         />
       ) : (
         <VaultScreen
@@ -390,6 +404,7 @@ export default function App() {
       {examineCard ? (
         <ExamineView
           card={examineCard}
+          packs={displayedPacks}
           origin={examineOrigin}
           onClose={() => {
             setExamineId(null)

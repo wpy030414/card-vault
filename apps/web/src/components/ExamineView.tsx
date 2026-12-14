@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CardMeta, CardOrigin } from '@cardvault/shared/types'
+import type { CardMeta, CardOrigin, PackMeta } from '@cardvault/shared/types'
 import { formatDate } from '../lib/format'
 import { useMotionSensors, type TiltVector } from '../hooks/useShake'
 import { GlassButton } from '@/components/liquid-glass'
@@ -19,6 +19,7 @@ import {
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
+import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { HoloToggle } from './HoloToggle'
 import {
   IconCardBack,
@@ -32,11 +33,12 @@ import {
 
 interface ExamineViewProps {
   card: CardMeta
+  packs: PackMeta[]
   origin?: CardOrigin | null
   onClose: () => void
   onEdit: (
     card: CardMeta,
-    patch: { title: string; cardDate: string; holo: boolean },
+    patch: { title: string; cardDate: string; holo: boolean; packId?: string },
   ) => Promise<void>
   onDelete: (card: CardMeta) => void
   onPrevious?: () => void
@@ -45,6 +47,7 @@ interface ExamineViewProps {
 
 export function ExamineView({
   card,
+  packs,
   origin,
   onClose,
   onEdit,
@@ -62,6 +65,7 @@ export function ExamineView({
   const [editTitle, setEditTitle] = useState(card.title)
   const [editDate, setEditDate] = useState(card.cardDate)
   const [editHolo, setEditHolo] = useState(card.holo)
+  const [editPackId, setEditPackId] = useState(card.packId)
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState('')
   const shellRef = useRef<HTMLDivElement>(null)
@@ -238,6 +242,7 @@ export function ExamineView({
     setEditTitle(card.title)
     setEditDate(card.cardDate)
     setEditHolo(card.holo)
+    setEditPackId(card.packId)
     setEditError('')
     setMenuOpen(false)
     setEditing(true)
@@ -257,7 +262,7 @@ export function ExamineView({
     setEditSaving(true)
     setEditError('')
     try {
-      await onEdit(card, { title, cardDate: editDate, holo: editHolo })
+      await onEdit(card, { title, cardDate: editDate, holo: editHolo, packId: editPackId })
       setEditing(false)
     } catch (error) {
       setEditError(error instanceof Error ? error.message : '保存失败')
@@ -471,6 +476,17 @@ export function ExamineView({
                 className="w-full bg-white/70 text-ink"
                 clearable={false}
                 onValueChange={(next) => setEditDate(next)}
+              />
+            </div>
+            <div className="examine-edit-field">
+              <GlassSelect
+                label="卡包"
+                value={editPackId}
+                options={packs.map((pack) => ({ value: pack.id, label: pack.name }))}
+                onValueChange={(next) => {
+                  if (next) setEditPackId(next)
+                }}
+                className="!w-full"
               />
             </div>
             <HoloToggle checked={editHolo} onChange={setEditHolo} />

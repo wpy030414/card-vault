@@ -1,99 +1,180 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import type { Context } from 'hono'
-import { and, eq, gt, lt } from 'drizzle-orm'
+import { setCookie } from 'hono/cookie'
+import { and, eq, lt } from 'drizzle-orm'
+import {
+  PasswordProvider,
+  SessionManager,
+  WebAuthProvider,
+  createDefaultIdentityResolver,
+  createDrizzleOidcLinkStore,
+  createDrizzlePasswordStore,
+  createDrizzleSessionStore,
+  createDrizzleUserStore,
+  createDrizzleWebauthnCredentialStore,
+  type IdentityResolver,
+  type LocalUser,
+  type OidcLinkStore,
+  type PasswordStore,
+  type SessionTokens,
+  type UserStore,
+} from '@homurajs/auth'
+import { createMemoryTtlKv } from '@homurajs/core'
+import { AUTH_ACCESS_COOKIE, AUTH_REFRESH_COOKIE } from '@cardvault/shared/constants'
 import { config } from './config.ts'
 import { db } from './db.ts'
-import { HttpError, parseCookies, serializeCookie } from './http.ts'
-import { loginAttempts, sessions, users, type UserRow } from './schema.ts'
+import { HttpError } from './http.ts'
+import { loginAttempts, refreshTokens } from './schema.ts'
 
 export interface AuthUser {
   id: string
+  username: string | null
   nickname: string
   avatarUrl: string | null
 }
 
-export interface SessionResult {
-  token: string
-  expiresAt: number
-  user: AuthUser
+export interface AuthRuntime {
+  sessions: SessionManager
+  userStore: UserStore
+  linkStore: OidcLinkStore
+  passwordStore: PasswordStore
+  passwordProvider: PasswordProvider
+  webauthn: WebAuthProvider
+  identityResolver: IdentityResolver
 }
 
-const QQ_AUTHORIZE = 'https://graph.qq.com/oauth2.0/authorize'
-const QQ_TOKEN = 'https://graph.qq.com/oauth2.0/token'
-const QQ_ME = 'https://graph.qq.com/oauth2.0/me'
-const QQ_USER_INFO = 'https://graph.qq.com/user/get_user_info'
+let runtime: AuthRuntime | null = null
 
-/** 永久会话的 expires_at 哨兵：9999-12-31，保持 SQL 的 expires_at > now 判断继续成立 */
-export const PERMANENT_SESSION_EXPIRY = Date.UTC(9999, 11, 31, 23, 59, 59, 999)
-
-/** 浏览器对 Cookie 生命周期的实际上限（Chrome 会把超过 400 天的 Max-Age 静默截断） */
-const SESSION_COOKIE_CAP_MS = 400 * 24 * 60 * 60 * 1000
-
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex')
+function displayName(user: Pick<LocalUser, 'nickname' | 'username'>): string {
+  return user.nickname ?? user.username ?? '收藏者'
 }
 
-function publicUser(row: Pick<UserRow, 'id' | 'nickname' | 'avatarUrl'>): AuthUser {
-  return { id: row.id, nickname: row.nickname, avatarUrl: row.avatarUrl }
+export function publicUser(user: LocalUser): AuthUser {
+  return {
+    id: user.id,
+    username: user.username,
+    nickname: displayName(user),
+    avatarUrl: user.avatarUrl,
+  }
 }
 
-export async function createSession(user: AuthUser): Promise<SessionResult> {
-  const token = randomBytes(32).toString('base64url')
-  const now = Date.now()
-  const expiresAt = config.sessionTtlMs === 0 ? PERMANENT_SESSION_EXPIRY : now + config.sessionTtlMs
-  await db()
-    .insert(sessions)
-    .values({ id: hashToken(token), userId: user.id, createdAt: now, expiresAt })
-  return { token, expiresAt, user }
+function sessionProfile(user: LocalUser): { sub: string; nickname?: string; avatarUrl?: string } {
+  return {
+    sub: user.id,
+    nickname: displayName(user),
+    ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+  }
 }
 
-export function sessionCookie(token: string, expiresAt: number): string {
-  // 永久会话也受浏览器 400 天上限约束，超出部分写入也会被截断
-  const maxAgeMs = Math.min(SESSION_COOKIE_CAP_MS, Math.max(0, expiresAt - Date.now()))
-  return serializeCookie(config.sessionCookie, token, {
-    maxAgeMs,
+async function bootstrapAccount(auth: AuthRuntime): Promise<void> {
+  if (!config.passwordAuthEnabled) return
+  const username = config.bootstrapUsername
+  const password = config.bootstrapPassword
+  if (!username || !password) return
+  if (Array.from(username).length > 40) {
+    console.warn('[cardvault] AUTH_BOOTSTRAP_USERNAME 超过 40 个字符，已跳过初始账号创建')
+    return
+  }
+  if (password.length < 8) {
+    console.warn('[cardvault] AUTH_BOOTSTRAP_PASSWORD 至少需要 8 个字符，已跳过初始账号创建')
+    return
+  }
+  const existing = await auth.userStore.findByUsername(username)
+  if (existing) {
+    if (!(await auth.passwordStore.findByUserId(existing.id))) {
+      await auth.passwordProvider.setPassword(existing.id, password)
+      console.log(`[cardvault] 已为配置的账号「${username}」补设密码`)
+    }
+    return
+  }
+  await auth.passwordProvider.register({
+    username,
+    password,
+    nickname: username.slice(0, 40),
+  })
+  console.log(`[cardvault] 已创建环境变量配置的账号「${username}」`)
+}
+
+/** 初始化 homurajs/auth 运行时的表存储、会话与凭证 Provider（幂等） */
+export async function initAuth(): Promise<AuthRuntime> {
+  if (runtime) return runtime
+  const database = db()
+  const userStore = createDrizzleUserStore(database)
+  const linkStore = createDrizzleOidcLinkStore(database)
+  const passwordStore = createDrizzlePasswordStore(database)
+  const passwordProvider = new PasswordProvider({ userStore, passwordStore })
+  const identityResolver = createDefaultIdentityResolver(userStore, linkStore, { jit: true })
+  const sessions = new SessionManager(
+    {
+      secret: config.authSecret,
+      accessTokenTtlSec: config.sessionAccessTtlSec,
+      refreshTokenTtlSec: config.sessionRefreshTtlSec,
+      cookieNames: { access: AUTH_ACCESS_COOKIE, refresh: AUTH_REFRESH_COOKIE },
+    },
+    createDrizzleSessionStore(database),
+  )
+  const webauthn = new WebAuthProvider({
+    rpId: config.webauthnRpId,
+    rpName: config.webauthnRpName,
+    origin: config.webauthnOrigins,
+    credentialStore: createDrizzleWebauthnCredentialStore(database),
+    userStore,
+    challengeKv: createMemoryTtlKv(),
+    policy: { residentKey: 'required', userVerification: 'preferred' },
+  })
+  runtime = {
+    sessions,
+    userStore,
+    linkStore,
+    passwordStore,
+    passwordProvider,
+    webauthn,
+    identityResolver,
+  }
+  await bootstrapAccount(runtime)
+  return runtime
+}
+
+export function getAuth(): AuthRuntime {
+  if (!runtime) throw new Error('认证模块尚未初始化')
+  return runtime
+}
+
+export function setSessionCookies(c: Context, tokens: SessionTokens): void {
+  const { sessions } = getAuth()
+  const names = sessions.cookies
+  const common = {
     httpOnly: true,
-    sameSite: 'Lax',
+    sameSite: 'Lax' as const,
+    secure: config.secureCookies,
     path: '/',
+  }
+  setCookie(c, names.access, tokens.accessToken, {
+    ...common,
+    maxAge: sessions.accessTokenTtlSec,
+  })
+  setCookie(c, names.refresh, tokens.refreshToken, {
+    ...common,
+    maxAge: sessions.refreshTokenTtlSec,
   })
 }
 
-/**
- * 永久会话的 Cookie 每 400 天到期，靠页面加载时（GET /api/me）重新下发续期；
- * 只要在 400 天内打开过应用，登录状态就不会丢。
- */
-export function renewedSessionCookie(c: Context): string | null {
-  if (config.sessionTtlMs !== 0) return null
-  const token = sessionToken(c)
-  if (!token) return null
-  return sessionCookie(token, PERMANENT_SESSION_EXPIRY)
+export async function createSessionForUser(c: Context, user: LocalUser): Promise<SessionTokens> {
+  const tokens = await getAuth().sessions.createSession(sessionProfile(user))
+  setSessionCookies(c, tokens)
+  return tokens
 }
 
-export function logoutCookie(): string {
-  return serializeCookie(config.sessionCookie, '', { maxAgeMs: 0, httpOnly: true })
-}
-
-function sessionToken(c: Context): string | null {
-  return parseCookies(c)[config.sessionCookie] ?? null
+function sessionClaimsUser(c: Context): { sub: string } | null {
+  const claims = c.get('auth')
+  return claims ? { sub: claims.sub } : null
 }
 
 export async function getSessionUser(c: Context): Promise<AuthUser | null> {
-  const token = sessionToken(c)
-  if (!token) return null
-  const rows = await db()
-    .select({
-      id: users.id,
-      nickname: users.nickname,
-      avatarUrl: users.avatarUrl,
-      expiresAt: sessions.expiresAt,
-    })
-    .from(sessions)
-    .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, Date.now())))
-    .limit(1)
-  const row = rows[0]
-  if (!row) return null
-  return publicUser(row)
+  const claims = sessionClaimsUser(c)
+  if (!claims) return null
+  const user = await getAuth().userStore.findById(claims.sub)
+  return user ? publicUser(user) : null
 }
 
 export async function requireUser(c: Context): Promise<AuthUser> {
@@ -102,12 +183,45 @@ export async function requireUser(c: Context): Promise<AuthUser> {
   return user
 }
 
-export async function deleteSession(c: Context): Promise<void> {
-  const token = sessionToken(c)
-  if (!token) return
-  await db()
-    .delete(sessions)
-    .where(eq(sessions.id, hashToken(token)))
+/** 允许删除最后一枚通行密钥的前提：账号还保留密码或外部身份（QQ / 开发登录） */
+export async function hasOtherLoginMethod(userId: string): Promise<boolean> {
+  const auth = getAuth()
+  if (await auth.passwordStore.findByUserId(userId)) return true
+  const links = await auth.linkStore.findByUserId(userId)
+  return links.length > 0
+}
+
+/* ────────────────────────── 身份解析 ────────────────────────── */
+
+export interface QqIdentity {
+  /** oidc_identity_links.provider_sub：沿用旧 qq_open_id 的格式以兼容已有用户 */
+  key: string
+  nickname: string
+  avatarUrl: string | null
+}
+
+/** 通过 homurajs/auth 的 Identity Resolver 把 QQ / 开发身份映射到本地用户 */
+export async function resolveQqUser(identity: QqIdentity): Promise<LocalUser> {
+  const auth = getAuth()
+  let user = await auth.identityResolver.resolve('qq', identity.key, {
+    nickname: identity.nickname,
+    avatarUrl: identity.avatarUrl ?? undefined,
+  })
+  const patch: { nickname?: string; avatarUrl?: string } = {}
+  if (identity.nickname && user.nickname !== identity.nickname) patch.nickname = identity.nickname
+  if (identity.avatarUrl && user.avatarUrl !== identity.avatarUrl) {
+    patch.avatarUrl = identity.avatarUrl
+  }
+  if (Object.keys(patch).length > 0) user = await auth.userStore.update(user.id, patch)
+  return user
+}
+
+/** 开发登录：沿用旧的 dev:local 身份键，迁移后仍落到同一个本地用户 */
+export async function devLogin(c: Context): Promise<AuthUser> {
+  const nickname = (process.env.DEV_USER_NAME ?? '人').slice(0, 40)
+  const user = await resolveQqUser({ key: 'dev:local', nickname, avatarUrl: null })
+  await createSessionForUser(c, user)
+  return publicUser(user)
 }
 
 /* ────────────────────────── 登录握手 ────────────────────────── */
@@ -223,6 +337,9 @@ export interface QqQrSession {
 }
 
 export async function createQqQrSession(): Promise<QqQrSession> {
+  if (!config.qqAuthEnabled) {
+    throw new HttpError(403, 'QQ 登录已关闭', 'qq_disabled')
+  }
   const stamp = `${Date.now()}${Math.floor(Math.random() * 100000)}`
   const url =
     `https://ssl.ptlogin2.qq.com/ptqrshow?appid=${PTLOGIN_APPID}&e=2&l=M&s=5&d=110&v=4&t=${stamp}` +
@@ -268,21 +385,25 @@ export async function createQqQrSession(): Promise<QqQrSession> {
 export interface QqQrPollResult {
   status: 'pending' | 'scanned' | 'expired' | 'authorized'
   user?: AuthUser
-  session?: SessionResult
+  tokens?: SessionTokens
 }
 
 export async function pollQqQr(token: string): Promise<QqQrPollResult> {
+  if (!config.qqAuthEnabled) {
+    throw new HttpError(403, 'QQ 登录已关闭', 'qq_disabled')
+  }
   const attempt = await getLoginAttempt(token)
   if (!attempt || attempt.mode !== 'qqqr') throw new HttpError(404, '二维码不存在', 'not_found')
   if (attempt.status === 'expired' || attempt.expired) return { status: 'expired' }
 
+  const auth = getAuth()
+
   // 已经授权过：直接重发一次会话（轮询重试时不会卡住）
   if (attempt.status === 'authorized' && attempt.userId) {
-    const rows = await db().select().from(users).where(eq(users.id, attempt.userId)).limit(1)
-    const row = rows[0]
-    if (row) {
-      const session = await createSession(publicUser(row))
-      return { status: 'authorized', user: session.user, session }
+    const user = await auth.userStore.findById(attempt.userId)
+    if (user) {
+      const tokens = await auth.sessions.createSession(sessionProfile(user))
+      return { status: 'authorized', user: publicUser(user), tokens }
     }
   }
 
@@ -342,8 +463,8 @@ export async function pollQqQr(token: string): Promise<QqQrPollResult> {
 
   const uin = /[?&]uin=(\d+)/.exec(redirectUrl)?.[1]
   if (!uin) throw new HttpError(502, 'QQ 登录成功但未能读取账号标识', 'qq_uin')
-  const user = await upsertUser({
-    openid: `qq:${uin}`,
+  const user = await resolveQqUser({
+    key: `qq:${uin}`,
     nickname: `QQ ${uin.slice(-4)}`,
     avatarUrl: `https://q1.qlogo.cn/g?b=qq&nk=${uin}&s=100`,
   })
@@ -351,8 +472,8 @@ export async function pollQqQr(token: string): Promise<QqQrPollResult> {
     .update(loginAttempts)
     .set({ status: 'authorized', userId: user.id, qqUin: uin, claimedAt: Date.now() })
     .where(eq(loginAttempts.token, token))
-  const session = await createSession(user)
-  return { status: 'authorized', user, session }
+  const tokens = await auth.sessions.createSession(sessionProfile(user))
+  return { status: 'authorized', user: publicUser(user), tokens }
 }
 
 /* ────────────────────────── QQ OAuth ────────────────────────── */
@@ -406,9 +527,12 @@ export function qqAuthorizeUrl(state: string): string {
   return `${QQ_AUTHORIZE}?${params.toString()}`
 }
 
-export async function exchangeQqCode(
-  code: string,
-): Promise<{ openid: string; nickname: string; avatarUrl: string | null }> {
+const QQ_AUTHORIZE = 'https://graph.qq.com/oauth2.0/authorize'
+const QQ_TOKEN = 'https://graph.qq.com/oauth2.0/token'
+const QQ_ME = 'https://graph.qq.com/oauth2.0/me'
+const QQ_USER_INFO = 'https://graph.qq.com/user/get_user_info'
+
+export async function exchangeQqCode(code: string): Promise<QqIdentity> {
   const tokenParams = new URLSearchParams({
     grant_type: 'authorization_code',
     client_id: config.qqAppId,
@@ -442,51 +566,11 @@ export async function exchangeQqCode(
   } catch {
     // 头像/昵称拉取失败不阻断登录
   }
-  return { openid: me.openid, nickname, avatarUrl }
+  return { key: me.openid, nickname, avatarUrl }
 }
 
-export async function upsertUser(input: {
-  openid: string
-  nickname: string
-  avatarUrl: string | null
-}): Promise<AuthUser> {
-  const existing = await db().select().from(users).where(eq(users.qqOpenId, input.openid)).limit(1)
-  if (existing[0]) {
-    const row = existing[0]
-    if (row.nickname !== input.nickname || row.avatarUrl !== input.avatarUrl) {
-      await db()
-        .update(users)
-        .set({ nickname: input.nickname, avatarUrl: input.avatarUrl })
-        .where(eq(users.id, row.id))
-    }
-    return publicUser({ ...row, nickname: input.nickname, avatarUrl: input.avatarUrl })
-  }
-  const inserted = await db()
-    .insert(users)
-    .values({
-      qqOpenId: input.openid,
-      nickname: input.nickname,
-      avatarUrl: input.avatarUrl,
-      createdAt: Date.now(),
-    })
-    .returning()
-  return publicUser(inserted[0]!)
-}
-
-export async function devUser(): Promise<AuthUser> {
-  const nickname = (process.env.DEV_USER_NAME ?? '人').slice(0, 40)
-  return upsertUser({ openid: 'dev:local', nickname, avatarUrl: null })
-}
-
-export async function cleanupExpiredSessions(): Promise<void> {
-  await db().delete(sessions).where(lt(sessions.expiresAt, Date.now()))
-}
-
-/** 切换到永久模式时，把仍然有效的旧会话一起延长，已登录的设备不用重新扫码 */
-export async function promoteSessionsToPermanent(): Promise<void> {
-  if (config.sessionTtlMs !== 0) return
+export async function cleanupExpiredRefreshTokens(): Promise<void> {
   await db()
-    .update(sessions)
-    .set({ expiresAt: PERMANENT_SESSION_EXPIRY })
-    .where(gt(sessions.expiresAt, Date.now()))
+    .delete(refreshTokens)
+    .where(and(lt(refreshTokens.expiresAt, Date.now() - 24 * 60 * 60 * 1000)))
 }

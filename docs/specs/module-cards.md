@@ -47,7 +47,8 @@
 ## 编辑
 
 - 标题 1–60 字符，日期 `YYYY-MM-DD`，校验规则与创建一致。
-- 端详左上角菜单（`GlassDropdownMenu`）→ 编辑，弹窗（`GlassDialog`）可修改标题、日期与镀层；输入框用 `GlassInput`，保存后列表项与端详标题同步更新。
+- 端详左上角菜单（`GlassDropdownMenu`）→ 编辑，弹窗（`GlassDialog`）可修改标题、日期、所属卡包与镀层；输入框用 `GlassInput`，卡包用 `GlassSelect`，保存后列表项与端详标题同步更新。
+- `PATCH /api/cards/:id` 可传 `packId` 把卡片移动到当前用户的其他卡包；卡包不存在或不属于当前用户返回 404，`packId` 非字符串/空串返回 400。移出当前卡包后该卡片从当前手牌环移除，端详自动关闭并提示已移到目标卡包。
 
 ## 删除
 

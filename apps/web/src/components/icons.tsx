@@ -171,6 +171,36 @@ export function IconQQ(props: IconProps) {
   )
 }
 
+export function IconUser(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </svg>
+  )
+}
+
+export function IconKey(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="8" cy="15" r="3.6" />
+      <path d="M10.6 12.4 20 3M16 7l2.5 2.5M13 10l2.2 2.2" />
+    </svg>
+  )
+}
+
+export function IconFingerprint(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 11a2 2 0 0 1 2 2c0 2.2-.4 4.2-1.3 6" />
+      <path d="M9.5 9.1A4 4 0 0 1 16 12c0 2.7-.6 5.1-1.7 7.1" />
+      <path d="M7 7.4A7 7 0 0 1 19 12c0 3-.8 5.7-2.1 8" />
+      <path d="M5 11.4A7 7 0 0 1 6.8 7" />
+      <path d="M5 14c0 2 .4 3.8 1.2 5.4" />
+    </svg>
+  )
+}
+
 export function IconMotion(props: IconProps) {
   return (
     <svg {...base(props)}>

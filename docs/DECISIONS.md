@@ -111,4 +111,18 @@ D11 的暖粉配色与收藏氛围保留，但底色改为更清晰的暖橙/玫
 
 导航从右上角菜单改为底部悬浮 Liquid Glass tabbar：左侧 `GlassButton` 图标切换卡包，中间 `GlassTabs` 切换「卡片 / 设置」，右侧玫瑰色 `GlassButton` 收录新卡。三个控件同为 48px 高、间距 8px，沿用「玻璃只给控件、面板保持普通底色」的分工；原有右下角新增按钮被 tabbar 右侧按钮取代。卡包列表与重命名/删除确认仍用普通面板 + 玻璃控件，当前卡包 id 写入 `localStorage` 以便刷新后留在上次的卡包。
 
-原先右上角的头像与「收藏匣」菜单（自定义裁切模式、退出登录）整体迁移到新增的设置页，卡片页顶栏只保留品牌与当前卡包名标签，避免同一套导航同时出现在顶栏与底栏。设置页独立滚动，与卡片页共用底部 tabbar（端详时隐藏）；相关 E2E 入口同步改为「设置」页。
+原先右上角的头像与「收藏匣」菜单（自定义裁切模式、退出登录）整体迁移到新增的设置页，卡片页顶栏只保留品牌与当前卡包名标签（后续界面收敛见 D26）。设置页独立滚动，与卡片页共用底部 tabbar（端详时隐藏）；相关 E2E 入口同步改为「设置」页。
+
+## D25. 全面接入 @homurajs/auth 与可配置的多登录方式
+
+认证层改为 `@homurajs/auth`：使用其 `sqliteAuthTables` 作为 `users` / `passwords` / `oidc_identity_links` / `webauthn_credentials` / `refresh_tokens` / `identity_directory` 的 schema，`SessionManager`（短期 HS256 access JWT + 轮换 opaque refresh）替代原自管 `sessions` 表，`PasswordProvider`（scrypt）与 `WebAuthProvider`（WebAuthn，`@simplewebauthn/server` + 前端 `@simplewebauthn/browser`）提供账密与通行密钥，Hono 路由分别从 `@homurajs/auth/hono` 与 `@homurajs/auth/webauthn` 挂到 `/api` 下。QQ 扫码与 QQ OAuth 不是 OIDC，保留腾讯协议适配，但身份解析、用户锚点与会话全部改走 `createDefaultIdentityResolver` + `SessionManager`：旧 `users.qq_open_id` 在迁移中写入 `oidc_identity_links`（provider `qq`，`qq:<uin>` / openid / `dev:local` 分别沿用原格式），保留原用户 id，保证已有卡片与卡包不丢；旧会话表删除，升级后需重新登录一次。
+
+三种方式通过 `AUTH_QQ_ENABLED`、`AUTH_PASSWORD_ENABLED`、`AUTH_PASSKEY_ENABLED` 独立开关（默认全开，至少留一种或 `DEV_AUTH`）；`AUTH_ALLOW_REGISTER` 控制登录页自助注册，`AUTH_BOOTSTRAP_USERNAME/PASSWORD` 用于启动时幂等配置账密账号；已登录账号也可在设置页绑定用户名/密码（`PUT /api/account/username|password`），把账密落到同一个本地用户。通行密钥开启时 `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS` 可覆盖缺省值（由 `PUBLIC_URL` 推导，非 production 附带本地 Vite 开发端口），challenge 存在进程内 TTL-KV。会话密钥优先 `AUTH_SESSION_SECRET`，未配置时在 `DATA_DIR/.auth-secret` 生成并持久化，避免每次重启把所有人踢下线；`SESSION_DAYS=0` 映射为 400 天滚动 refresh（`AUTH_ACCESS_TTL_SEC` 默认 2 小时），保留永久在线的产品语义。密码修改走自定义接口：调用 `PasswordProvider` 后 `revokeUser` 吊销其他设备的 refresh 并为当前请求换发新会话。迁移中的 `users` 重建在 `PRAGMA foreign_keys=OFF` 下执行（`db.ts` 在跑完迁移后再开外键），防止 SQLite DROP TABLE 级联误删卡片/卡包。
+
+## D26. 卡片页去顶栏与设置页文案收敛
+
+卡片页完全移除顶部栏（品牌与当前卡包标签都不再显示），当前卡包名称改以纯文字 chip（无图标）形式出现在底部进度「当前/总数」左侧，方便在小屏上把全部顶部空间让给手牌环。设置页同时移除「CardVault」品牌标题和「收藏匣」分组字样，只保留「设置」标题、账号资料、登录与安全（退出登录位于该面板末尾）、裁切模式入口，所有操作含义由行标题与图标承担，避免重复品牌与多余分组注释。
+
+## D27. 卡片编辑支持移动卡包
+
+卡片归属可能随整理变化，因此在端详编辑弹窗增加 `GlassSelect` 选择卡包，复用 `PATCH /api/cards/:id` 的可选 `packId`：服务端校验目标卡包属于当前用户，前端更新本地列表后卡片按新 `packId` 归入目标卡包；若移出当前卡包，端详随当前列表重算自然关闭，并 toast 提示目标卡包名称。这样无需删除重建卡片即可整理卡包，也不改变卡片 id、图片与创建时间。

@@ -10,6 +10,8 @@ test.describe('登录与访问控制', () => {
     expect((await request.get('/api/me')).status()).toBe(401)
     expect((await request.get('/api/cards')).status()).toBe(401)
     expect((await request.get('/api/packs')).status()).toBe(401)
+    expect((await request.get('/api/account/security')).status()).toBe(401)
+    expect((await request.get('/api/auth/webauthn/credentials')).status()).toBe(401)
     expect((await request.get('/api/crop-presets')).status()).toBe(401)
     expect((await request.get('/media/00000000-0000-0000-0000-000000000000/front')).status()).toBe(401)
   })
@@ -28,15 +30,21 @@ test.describe('登录与访问控制', () => {
     expect((await page.request.get('/api/me')).status()).toBe(401)
   })
 
-  test('永久会话在页面加载时滚动续期', async ({ page }) => {
+  test('永久会话以 400 天 refresh Cookie 滚动续期', async ({ page }) => {
     await loginDev(page)
+    const cookies = await page.context().cookies()
+    const refresh = cookies.find((cookie) => cookie.name === 'cv_refresh')
+    expect(refresh).toBeTruthy()
+    // 浏览器上限 400 天；refresh token 每次轮换顺延，常用设备长期不掉线
+    expect(refresh!.expires - Date.now() / 1000).toBeGreaterThan(300 * 24 * 60 * 60)
+
+    // 删掉短期 access Cookie，模拟过期后由 sessionMiddleware 透明续期
+    await page.context().clearCookies({ name: 'cv_access' })
     const me = await page.request.get('/api/me')
     expect(me.status()).toBe(200)
     const setCookie = me.headers()['set-cookie'] ?? ''
-    expect(setCookie).toContain('cv_session=')
-    const maxAge = Number(/Max-Age=(\d+)/.exec(setCookie)?.[1] ?? 0)
-    // 浏览器上限 400 天；只要远大于原来的 30 天即可证明永久模式生效
-    expect(maxAge).toBeGreaterThan(300 * 24 * 60 * 60)
+    expect(setCookie).toContain('cv_access=')
+    expect(setCookie).toContain('cv_refresh=')
   })
 
   test('扫码二维码由腾讯网页登录服务下发', async ({ request }) => {

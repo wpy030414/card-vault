@@ -9,7 +9,9 @@
   │  /api/*、/media/*
   ▼
 Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack 打包）
-  ├─ auth.ts      QQ 扫码 / 会话 / 开发登录
+  ├─ auth.ts      @homurajs/auth 会话/账密/WebAuthn + QQ 扫码 + 开发登录
+  ├─ account.ts   当前账号用户名、密码设置
+  ├─ packs.ts     卡包 CRUD 与默认卡包补齐
   ├─ cards.ts     卡片与图片 BLOB
   ├─ http.ts      JSON、Cookie、限流辅助
   └─ db.ts        @homurajs/db + node:sqlite + 迁移
@@ -30,27 +32,32 @@ Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack �
 
 | 表 | 关键字段 | 说明 |
 | --- | --- | --- |
-| `users` | `id`、`qq_open_id` 唯一、`nickname`、`avatar_url` | QQ 号是唯一身份 |
-| `sessions` | `id`（token 哈希）、`user_id`、`expires_at` | HttpOnly Cookie 只保存原始 token |
-| `login_attempts` | `token`、`mode`、`status`、`qrsig`、`ptqrtoken`、`qq_uin` | 扫码会话，10 分钟过期 |
+| `users` | `id`、可空唯一 `username`、`nickname`、`avatar_url`、`created_at`、`updated_at` | homurajs/auth 本地身份锚点；卡片、卡包、裁切模式都引用其 `id` |
+| `passwords` | `user_id` 主键、`password_hash`（scrypt） | 账密凭证，1:1 用户 |
+| `oidc_identity_links` | `user_id`、`provider`、`provider_sub`、`raw_profile` | 外部身份关联；QQ 扫码/QQ OAuth/开发登录统一为 provider `qq` |
+| `webauthn_credentials` | credential `id`、`user_id`、`public_key`、`counter`、`device_type`、`backed_up`、`display_name`、`last_used_at` | 通行密钥凭证，1:N 用户 |
+| `refresh_tokens` | `token_hash`、`family_id`、`sid`、`sub`、`expires_at`、`used_at`、`profile` | homurajs/auth 会话续期表（rotate + family 吊销） |
+| `identity_directory` | `provider`、`sub`、`name`、`raw` | homurajs/auth 预留目录表，当前不用 |
+| `login_attempts` | `token`、`mode`、`status`、`qrsig`、`ptqrtoken`、`qq_uin` | 扫码/跳转登录握手，10 分钟过期 |
 | `cards` | 标题、日期、`pack_id` 所属卡包、`holo` 镀层标记、正面/背面 mime、尺寸、BLOB | 图片与元数据同表，删除级联 |
 | `packs` | `id`、`user_id`、`name`、`created_at` | 卡包（相册），按用户级联删除；每个用户至少保留一个 |
 | `crop_presets` | `name`、`quad`（归一化四角 JSON）、`created_at` | 自定义裁切模式，按用户级联删除 |
 
-会话默认永久（`SESSION_DAYS=0`，Cookie 400 天滚动续期）；登录尝试 10 分钟；图片最大 8MB，请求体最大 24MB。
+会话由 `SessionManager` 管：短期 access JWT（`cv_access`，默认 2 小时）与可轮换 opaque refresh（`cv_refresh`，默认永久模式按 400 天滚动）；登录尝试 10 分钟；图片最大 8MB，请求体最大 24MB。旧自管 `sessions` 表在迁移中删除，旧的 `qq_open_id` 转为 `oidc_identity_links` 并保留用户 id；旧会话失效需重新登录。
 
-## 3. 登录流程（腾讯网页扫码）
+## 3. 认证与会话（@homurajs/auth）
 
-1. 浏览器 `POST /api/auth/qq/qr`。
-2. 服务端请求 `ssl.ptlogin2.qq.com/ptqrshow`，从 `Set-Cookie` 取出 `qrsig`，计算 `ptqrtoken = hash33(qrsig)`，把 PNG 转成 data URL 返回；数据库保存扫码会话。
-3. 浏览器轮询 `GET /api/auth/qq/qr/:token`。
-4. 服务端带 `qrsig` 请求 `ptqrlogin`，解析 `ptuiCB`：
-   - `65` 过期；
-   - `66/67` 等待/已扫码；
-   - `0` 成功，从跳转 URL 提取 `uin`。
-5. 以 `qq:<uin>` upsert 用户，创建会话，返回 `Set-Cookie: cv_session=...`（HttpOnly、SameSite=Lax、生产环境 Secure）。
-
-官方 QQ 互联 OAuth 保留为可选后备，不影响扫码通道。
+- **表与 Store**：`schema.ts` 原样并入 `sqliteAuthTables`；`initAuth()` 在 `initDb()` 之后用 `createDrizzle{User,Password,Session,OidcLink,WebauthnCredential}Store` 构造 `SessionManager`、`PasswordProvider`、`WebAuthProvider` 与 `createDefaultIdentityResolver`。
+- **中间件与路由**：`sessionMiddleware` 挂在 `/api/*` 与 `/media/*`，校验 access Cookie（兼容 Bearer），过期时用 refresh Cookie 透明轮换并重发，并发刷新单飞。`createAuthRoutes` 挂在 `/api`，提供账密 `/api/auth/password/*`、`/api/auth/refresh`、`/api/auth/logout`；`createWebAuthnRoutes`（通行密钥开启时）挂在 `/api`，提供 `/api/auth/webauthn/*`；挑战 Cookie 路径设为 `/api/auth/webauthn`。
+- **账号接口**：`GET /api/account/security`、`PUT /api/account/username`、`PUT /api/account/password`。修改密码先经 `PasswordProvider.changePassword`/`setPassword`，再 `revokeUser` 吊销全部 refresh token 并为当前请求换发新会话，保持当前设备在线。
+- **配置**：`AUTH_QQ_ENABLED`、`AUTH_PASSWORD_ENABLED`、`AUTH_PASSKEY_ENABLED` 独立开关（默认开），`AUTH_ALLOW_REGISTER` 控制登录页自助注册，`AUTH_BOOTSTRAP_USERNAME/PASSWORD` 启动时幂等创建账号并设密码；`AUTH_SESSION_SECRET` 至少 32 字符，缺省在 `DATA_DIR/.auth-secret` 生成并持久化；`AUTH_ACCESS_TTL_SEC` 默认 7200，`SESSION_DAYS=0` 时 refresh TTL 为 400 天；`WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS` 缺省按 `PUBLIC_URL` 推导（非 production 附带开发端口）。
+- **QQ 扫码**：
+  1. 浏览器 `POST /api/auth/qq/qr`；服务端请求 `ssl.ptlogin2.qq.com/ptqrshow`，保存 `qrsig` 与 `ptqrtoken = hash33(qrsig)`，返回 PNG data URL。
+  2. 浏览器轮询 `GET /api/auth/qq/qr/:token`；服务端带 `qrsig` 请求 `ptqrlogin`，`ptuiCB` 返回 65/66/67/0。
+  3. 成功时取出 `uin`，用 `provider = 'qq'`、`provider_sub = 'qq:<uin>'` 交给 `identityResolver` 找/建本地用户并同步昵称头像，再用 `SessionManager` 创建会话，下发 `cv_access`/`cv_refresh` Cookie。
+- **可选 QQ 互联 OAuth**：`QQ_APP_ID/QQ_APP_KEY` 配置后提供 `/api/auth/direct`、`/api/auth/qq/start|callback`；回调换取 openid 后以 `provider_sub = openid` 走同一身份解析器。
+- **开发登录**：`DEV_AUTH=1` 时 `POST /api/auth/dev/login` 以 `provider_sub = dev:local` 解析本地用户并签发会话，与旧数据保持同一用户。
+- **通行密钥**：`WebAuthProvider` 使用 `residentKey: 'required'`，challenge 存进程内 TTL-KV；注册要求已登录，登录为 discoverable credential，匿名 challenge 绑定 HttpOnly `homura_wa_bind` Cookie；删除最后一枚凭证前检查是否还有密码或外部身份。
 
 ## 4. 手牌环几何
 
@@ -75,7 +82,7 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - `PATCH /api/cards/:id` 只更新标题与日期；校验与创建一致。
 - 端详左上角菜单提供编辑/删除；编辑用轻量弹窗，删除先确认，再播放缩小淡出动画。
 - 端详屏幕左右两侧提供上一张/下一张玻璃按钮，按当前卡包列表顺序切换；到列表两端时禁用。
-- 设置页承接 QQ 头像昵称与「收藏匣」内容（自定义裁切模式、退出登录）；退出仍需二次确认。
+- 设置页承接 QQ 头像昵称、登录与安全、自定义裁切模式与退出登录；退出仍需二次确认，分组不显示「收藏匣」标题。
 - 牌山 → 端详使用共享元素过渡：记录源卡的中心、未旋转宽高与角度，端详卡从该位置旋转、平移、缩放到位。
 
 ## 6. 卡面检测与拉正
@@ -99,8 +106,8 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 
 ## 8. 安全与边界
 
-- API 不校验 Origin：会话 Cookie 为 `SameSite=Lax` + `HttpOnly`，跨站写请求不会携带凭据；登录取码接口另有按 IP 限流。这样同一服务经 localhost、局域网 IP 或域名访问都不会被误判。
-- 登录接口按 IP 限流；Cookie 使用哈希后的会话 token。
+- API 不校验 Origin：会话 Cookie 为 `SameSite=Lax` + `HttpOnly`，跨站写请求不会携带凭据；登录/注册与扫码取码接口另有按 IP 限流。WebAuthn 路由单独校验 Origin 与 RP ID，认证 challenge 绑定 HttpOnly Cookie。
+- 密码使用 `@homurajs/auth` 的 scrypt 哈希；refresh token 仅存 SHA-256；旧会话表已移除。
 - 静态资源路径规范化，禁止越出 `apps/server/dist/client`。
 - 响应带 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy` 等头。
 - 图片读取校验 `userId`，避免横向越权。
@@ -112,4 +119,4 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - 前端始终按当前卡包过滤本地卡片元数据；当前卡包 id 存在 `localStorage`，无效时回退到列表中的第一个卡包。切换卡包会重新挂载手牌环，从该卡包第一张开始展示。
 - 底部 `BottomTabbar` 由三个同高（48px）的 Liquid Glass 控件组成：左侧 `GlassButton`（图标按钮，打开卡包管理）、中间 `GlassTabs`（`卡片 | 设置` 分段）、右侧玫瑰色 `GlassButton`（`+`，打开收录面板）；间距 8px，玻璃仍只落在控件上。端详打开时 tabbar 不渲染。
 - 卡包管理使用普通 `.panel` 面板与玻璃控件：顶部新建输入 + 按钮，列表行显示卡包图标、名称、卡片数与当前标记，行尾为重命名/删除图标按钮；重命名与删除确认走 `GlassDialog`。
-- 设置页 `SettingsScreen` 是普通可滚动页面，吸收原顶栏右侧的头像、昵称与收藏匣入口；顶栏右侧仅保留当前卡包名称标签。
+- 卡片页不再有顶部栏；当前卡包名以 chip 显示在底部进度 `x/y` 左侧。设置页 `SettingsScreen` 是普通可滚动页面，顶部只有「设置」标题（不显示 CardVault 与「收藏匣」字样），包含账号资料、登录与安全（用户名/密码/通行密钥）、自定义裁切模式与退出登录。

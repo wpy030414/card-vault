@@ -5,25 +5,25 @@ import { extname, normalize, resolve, sep } from 'node:path'
 import { serve } from '@hono/node-server'
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { createAuthRoutes, sessionMiddleware } from '@homurajs/auth/hono'
+import { createWebAuthnRoutes } from '@homurajs/auth/webauthn'
+import { getAccountSecurity, updatePassword, updateUsername } from './account.ts'
 import {
-  cleanupExpiredSessions,
+  cleanupExpiredRefreshTokens,
   createLoginAttempt,
   createQqQrSession,
-  createSession,
-  deleteSession,
-  devUser,
+  createSessionForUser,
+  devLogin,
   exchangeQqCode,
   getLoginAttempt,
-  getSessionUser,
-  logoutCookie,
+  hasOtherLoginMethod,
+  initAuth,
   markAttemptAuthorized,
   pollQqQr,
-  promoteSessionsToPermanent,
   qqAuthorizeUrl,
-  renewedSessionCookie,
   requireUser,
-  sessionCookie,
-  upsertUser,
+  resolveQqUser,
+  setSessionCookies,
 } from './auth.ts'
 import { createCard, deleteCard, getCardImage, listCards, updateCard } from './cards.ts'
 import { createCropPreset, deleteCropPreset, listCropPresets } from './cropPresets.ts'
@@ -131,15 +131,65 @@ app.onError((error, c) => {
   return sendJson(c, 500, { error: '服务器内部错误', code: 'internal_error' })
 })
 
+/* ────────────────────────── 认证基础设施 ────────────────────────── */
+
+await initDb()
+const authRuntime = await initAuth()
+const authMiddleware = sessionMiddleware(authRuntime.sessions, { secure: config.secureCookies })
+app.use('/api/*', authMiddleware)
+app.use('/media/*', authMiddleware)
+
+// 登录/注册限流：账号密码接口为 SDK 路由，按 IP 加一层保护
+app.use('/api/auth/password/login', async (c, next) => {
+  rateLimit(c, 'password-login', 30, 5 * 60 * 1000)
+  await next()
+})
+app.use('/api/auth/password/register', async (c, next) => {
+  rateLimit(c, 'password-register', 10, 5 * 60 * 1000)
+  await next()
+})
+
+app.route(
+  '/api',
+  createAuthRoutes({
+    sessions: authRuntime.sessions,
+    password: config.passwordAuthEnabled ? authRuntime.passwordProvider : undefined,
+    allowRegister: config.allowRegister,
+    secure: config.secureCookies,
+  }),
+)
+if (config.passkeyAuthEnabled) {
+  app.route(
+    '/api',
+    createWebAuthnRoutes({
+      webauthn: authRuntime.webauthn,
+      sessions: authRuntime.sessions,
+      secure: config.secureCookies,
+      challengeCookiePath: '/api/auth/webauthn',
+      allowDeleteLastCredential: (userId) => hasOtherLoginMethod(userId),
+    }),
+  )
+}
+
 /* ────────────────────────── API 路由 ────────────────────────── */
 
 app.get('/api/health', (c) =>
-  sendJson(c, 200, { ok: true, qqEnabled: config.qqEnabled, devAuth: config.devAuth }),
+  sendJson(c, 200, {
+    ok: true,
+    qqEnabled: config.qqAuthEnabled,
+    passwordEnabled: config.passwordAuthEnabled,
+    passkeyEnabled: config.passkeyAuthEnabled,
+    devAuth: config.devAuth,
+  }),
 )
 
 app.get('/api/auth/config', (c) =>
   sendJson(c, 200, {
-    qqEnabled: config.qqEnabled,
+    qqEnabled: config.qqAuthEnabled,
+    qqDirectEnabled: config.qqOAuthEnabled,
+    passwordEnabled: config.passwordAuthEnabled,
+    allowRegister: config.allowRegister,
+    passkeyEnabled: config.passkeyAuthEnabled,
     devAuth: config.devAuth,
     publicUrl: config.publicUrl,
   }),
@@ -153,31 +203,21 @@ app.post('/api/auth/qq/qr', async (c) => {
 
 app.get('/api/auth/qq/qr/:token', async (c) => {
   const result = await pollQqQr(c.req.param('token'))
-  if (result.status === 'authorized' && result.session) {
-    return sendJson(
-      c,
-      200,
-      { status: result.status, user: result.user },
-      { 'Set-Cookie': sessionCookie(result.session.token, result.session.expiresAt) },
-    )
+  if (result.status === 'authorized' && result.user && result.tokens) {
+    setSessionCookies(c, result.tokens)
+    return sendJson(c, 200, { status: result.status, user: result.user })
   }
   return sendJson(c, 200, { status: result.status })
 })
 
 app.post('/api/auth/dev/login', async (c) => {
   if (!config.devAuth) throw new HttpError(404, 'Not Found', 'not_found')
-  const user = await devUser()
-  const session = await createSession(user)
-  return sendJson(
-    c,
-    200,
-    { user },
-    { 'Set-Cookie': sessionCookie(session.token, session.expiresAt) },
-  )
+  const user = await devLogin(c)
+  return sendJson(c, 200, { user })
 })
 
 app.post('/api/auth/direct', async (c) => {
-  if (!config.qqEnabled) throw new HttpError(503, 'QQ 登录尚未配置', 'qq_unconfigured')
+  if (!config.qqOAuthEnabled) throw new HttpError(503, 'QQ 登录尚未配置', 'qq_unconfigured')
   const attempt = await createLoginAttempt('direct')
   return sendJson(c, 201, {
     url: `${config.publicUrl}/api/auth/qq/start?state=${attempt.token}`,
@@ -185,7 +225,7 @@ app.post('/api/auth/direct', async (c) => {
 })
 
 app.get('/api/auth/qq/start', async (c) => {
-  if (!config.qqEnabled) return redirect(c, '/?login=qq_unconfigured')
+  if (!config.qqOAuthEnabled) return redirect(c, '/?login=qq_unconfigured')
   const state = c.req.query('state') ?? ''
   const attempt = await getLoginAttempt(state)
   if (!attempt || attempt.expired) return redirect(c, '/?login=expired')
@@ -196,6 +236,7 @@ app.get('/api/auth/qq/callback', async (c) => {
   const state = c.req.query('state') ?? ''
   const attempt = await getLoginAttempt(state)
   const fallback = attempt?.mode === 'direct' ? '/?login=failed' : `/qr/${state}?result=failed`
+  if (!config.qqOAuthEnabled) return redirect(c, '/?login=qq_unconfigured')
   if (!attempt || attempt.expired) return redirect(c, '/?login=expired')
   const qqError = c.req.query('error')
   if (qqError) {
@@ -206,13 +247,11 @@ app.get('/api/auth/qq/callback', async (c) => {
   if (!code) return redirect(c, fallback)
   try {
     const identity = await exchangeQqCode(code)
-    const user = await upsertUser(identity)
+    const user = await resolveQqUser(identity)
     await markAttemptAuthorized(state, user.id)
     if (attempt.mode === 'direct') {
-      const session = await createSession(user)
-      return redirect(c, '/?login=ok', {
-        'Set-Cookie': sessionCookie(session.token, session.expiresAt),
-      })
+      await createSessionForUser(c, user)
+      return redirect(c, '/?login=ok')
     }
     return redirect(c, `/qr/${state}?result=ok`)
   } catch (error) {
@@ -221,16 +260,27 @@ app.get('/api/auth/qq/callback', async (c) => {
   }
 })
 
-app.post('/api/auth/logout', async (c) => {
-  await deleteSession(c)
-  return sendEmpty(c, 204, { 'Set-Cookie': logoutCookie() })
+app.get('/api/me', async (c) => {
+  const user = await requireUser(c)
+  return sendJson(c, 200, { user })
 })
 
-app.get('/api/me', async (c) => {
-  const user = await getSessionUser(c)
-  if (!user) return sendJson(c, 401, { error: '尚未登录', code: 'unauthorized' })
-  const renewed = renewedSessionCookie(c)
-  return sendJson(c, 200, { user }, renewed ? { 'Set-Cookie': renewed } : {})
+app.get('/api/account/security', async (c) => {
+  return sendJson(c, 200, await getAccountSecurity(c))
+})
+
+app.put('/api/account/username', async (c) => {
+  const body = await readJson(c)
+  if (!body || typeof body !== 'object') throw new HttpError(400, '请求体格式错误', 'invalid_body')
+  return sendJson(c, 200, {
+    user: await updateUsername(c, body as Record<string, unknown>),
+  })
+})
+
+app.put('/api/account/password', async (c) => {
+  const body = await readJson(c)
+  if (!body || typeof body !== 'object') throw new HttpError(400, '请求体格式错误', 'invalid_body')
+  return sendJson(c, 200, await updatePassword(c, body as Record<string, unknown>))
 })
 
 app.get('/api/cards', async (c) => {
@@ -369,11 +419,9 @@ app.all('*', (c) => sendJson(c, 405, { error: 'Method Not Allowed' }))
 
 /* ────────────────────────── 服务器 ────────────────────────── */
 
-await initDb()
-await promoteSessionsToPermanent()
 const janitor = setInterval(
   () => {
-    cleanupExpiredSessions().catch((error) => console.error('[cardvault] 清理会话失败', error))
+    cleanupExpiredRefreshTokens().catch((error) => console.error('[cardvault] 清理会话失败', error))
   },
   60 * 60 * 1000,
 )

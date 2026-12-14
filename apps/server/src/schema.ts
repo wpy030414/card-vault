@@ -1,29 +1,16 @@
+import { sqliteAuthTables } from '@homurajs/auth/tables'
 import { sqliteTable, sqliteCol } from '@homurajs/db/schema-helpers'
 import { blob, index } from 'drizzle-orm/sqlite-core'
 
-/** 收藏者：以 QQ openid 为唯一身份 */
-export const users = sqliteTable('users', {
-  id: sqliteCol.id(),
-  qqOpenId: sqliteCol.text('qq_open_id').notNull().unique(),
-  nickname: sqliteCol.text('nickname').notNull(),
-  avatarUrl: sqliteCol.text('avatar_url'),
-  createdAt: sqliteCol.epochMs('created_at').notNull(),
-})
-
-/** 登录会话：库里只存 token 的 sha256，泄露库文件也无法冒用 */
-export const sessions = sqliteTable(
-  'sessions',
-  {
-    id: sqliteCol.text('id').primaryKey(),
-    userId: sqliteCol
-      .text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    createdAt: sqliteCol.epochMs('created_at').notNull(),
-    expiresAt: sqliteCol.epochMs('expires_at').notNull(),
-  },
-  (t) => [index('sessions_user_idx').on(t.userId)],
-)
+/** homurajs/auth 的身份与会话表原样并入：users、passwords、oidc_identity_links、webauthn_credentials、refresh_tokens、identity_directory */
+export const {
+  users,
+  passwords,
+  oidcIdentityLinks,
+  webauthnCredentials,
+  refreshTokens,
+  identityDirectory,
+} = sqliteAuthTables
 
 /** 扫码登录的待确认握手；state 即 token */
 export const loginAttempts = sqliteTable(

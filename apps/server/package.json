@@ -13,8 +13,11 @@
   },
   "dependencies": {
     "@cardvault/shared": "workspace:*",
-    "@homurajs/db": "^26.10.15",
+    "@homurajs/auth": "26.12.13",
+    "@homurajs/core": "26.12.13",
+    "@homurajs/db": "^26.12.13",
     "@hono/node-server": "^1.19.17",
+    "@simplewebauthn/server": "11.0.0",
     "drizzle-orm": "1.0.0-rc.4",
     "hono": "^4.13.7"
   },
