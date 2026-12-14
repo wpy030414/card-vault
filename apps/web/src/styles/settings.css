@@ -67,6 +67,12 @@
   display: grid;
   gap: 4px;
   min-width: 0;
+  flex: 1;
+}
+
+.account-logout {
+  flex: none;
+  margin-left: auto;
 }
 
 .settings-profile-text strong {

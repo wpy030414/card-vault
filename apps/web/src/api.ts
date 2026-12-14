@@ -64,33 +64,11 @@ export const api = {
     request<{ status: QrStatus; user?: User }>(`/api/auth/qq/qr/${encodeURIComponent(token)}`),
   devLogin: () => request<{ user: User }>('/api/auth/dev/login', { method: 'POST' }),
   directLoginUrl: () => request<{ url: string }>('/api/auth/direct', { method: 'POST' }),
-  passwordLogin: (input: { username: string; password: string }) =>
-    request<{ ok: boolean; user: SdkAuthUser }>('/api/auth/password/login', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  passwordRegister: (input: { username: string; password: string; nickname?: string }) =>
-    request<{ ok: boolean; user: SdkAuthUser }>('/api/auth/password/register', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  passwordChange: (input: { oldPassword: string; newPassword: string }) =>
-    request<{ ok: boolean; reloginRequired?: boolean }>('/api/auth/password/change', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  passwordDelete: () =>
-    request<{ ok: boolean }>('/api/auth/password/delete', { method: 'POST', body: '{}' }),
   accountSecurity: () => request<AccountSecurity>('/api/account/security'),
   updateUsername: (username: string) =>
     request<{ user: User }>('/api/account/username', {
       method: 'PUT',
       body: JSON.stringify({ username }),
-    }),
-  setPassword: (input: { currentPassword?: string; newPassword: string }) =>
-    request<{ user: User }>('/api/account/password', {
-      method: 'PUT',
-      body: JSON.stringify(input),
     }),
   webauthnAuthOptions: () =>
     request<Record<string, unknown> & { challengeKey: string }>('/api/auth/webauthn/auth/options', {

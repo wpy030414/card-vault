@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@cardvault/shared/types'
+import { GlassButton } from '@/components/liquid-glass'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -9,7 +10,7 @@ import {
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
 import { AccountSecurityPanel } from './AccountSecurityPanel'
-import { IconChevronRight, IconCrop } from './icons'
+import { IconChevronRight, IconCrop, IconLogout } from './icons'
 
 interface SettingsScreenProps {
   user: User
@@ -19,7 +20,7 @@ interface SettingsScreenProps {
   notify: (message: string, kind?: 'ok' | 'error') => void
 }
 
-/** 设置页：账号安全（账密 / 通行密钥）、裁切模式入口与退出登录 */
+/** 设置页：账号卡（头像、用户名、退出登录）、用户名与通行密钥、裁切模式入口 */
 export function SettingsScreen({
   user,
   onUserUpdated,
@@ -28,6 +29,7 @@ export function SettingsScreen({
   notify,
 }: SettingsScreenProps) {
   const [logoutConfirm, setLogoutConfirm] = useState(false)
+  const [securityModalOpen, setSecurityModalOpen] = useState(false)
 
   return (
     <div className="settings-screen">
@@ -35,17 +37,33 @@ export function SettingsScreen({
         <main className="settings-main">
           <h1 className="settings-title">设置</h1>
 
-          <section className="settings-profile panel" aria-label="账号">
+          <section
+            className="settings-profile panel"
+            aria-label="账号"
+            data-glass-skip={securityModalOpen || logoutConfirm ? '' : undefined}
+          >
             <UserAvatar user={user} />
             <div className="settings-profile-text">
-              <strong>{user.nickname}</strong>
-              <span>{user.username ? `账号 · ${user.username}` : 'QQ 账号'}</span>
+              <strong>{user.username ?? user.nickname}</strong>
+              <span>
+                {user.username && user.nickname !== user.username ? user.nickname : 'QQ 账号'}
+              </span>
             </div>
+            <GlassButton
+              material="tinted"
+              size="md"
+              icon={<IconLogout size={16} />}
+              iconPosition="start"
+              className="account-logout bg-white/70 text-danger"
+              onClick={() => setLogoutConfirm(true)}
+            >
+              退出登录
+            </GlassButton>
           </section>
 
           <AccountSecurityPanel
             onUserUpdated={onUserUpdated}
-            onRequestLogout={() => setLogoutConfirm(true)}
+            onModalOpenChange={setSecurityModalOpen}
             notify={notify}
           />
 
@@ -68,14 +86,14 @@ export function SettingsScreen({
         </main>
       </div>
 
-      <GlassDialog alert open={logoutConfirm} onOpenChange={setLogoutConfirm}>
+      <GlassDialog alert dismissible={false} open={logoutConfirm} onOpenChange={setLogoutConfirm}>
         <GlassDialogContent>
           <GlassDialogTitle>要退出登录吗？</GlassDialogTitle>
           <GlassDialogDescription>
-            退出后需要重新扫码或用其他方式登录才能回来，匣里的卡片不会有任何变化。
+            退出后需要重新扫码或用通行密钥登录才能回来，匣里的卡片不会有任何变化。
           </GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose className="dialog-cancel-btn">取消</GlassDialogClose>
             <GlassDialogClose variant="solid" className="dialog-primary" onClick={onLogout}>
               退出登录
             </GlassDialogClose>

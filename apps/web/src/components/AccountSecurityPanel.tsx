@@ -12,11 +12,11 @@ import {
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
-import { IconEdit, IconFingerprint, IconKey, IconLogout, IconTrash, IconUser } from './icons'
+import { IconEdit, IconFingerprint, IconTrash, IconUser } from './icons'
 
 interface AccountSecurityPanelProps {
   onUserUpdated: (user: User) => void
-  onRequestLogout: () => void
+  onModalOpenChange?: (open: boolean) => void
   notify: (message: string, kind?: 'ok' | 'error') => void
 }
 
@@ -30,10 +30,10 @@ function passkeyMeta(passkey: PasskeyCredential): string {
   return `添加于 ${formatSavedAt(passkey.createdAt)}`
 }
 
-/** 设置页的登录与安全：配置用户名、密码，管理通行密钥 */
+/** 设置页的登录与安全：设置用户名、管理多枚通行密钥 */
 export function AccountSecurityPanel({
   onUserUpdated,
-  onRequestLogout,
+  onModalOpenChange,
   notify,
 }: AccountSecurityPanelProps) {
   const [config, setConfig] = useState<AuthConfig | null>(null)
@@ -48,13 +48,6 @@ export function AccountSecurityPanel({
   const [usernameError, setUsernameError] = useState('')
   const [usernameBusy, setUsernameBusy] = useState(false)
 
-  const [passwordOpen, setPasswordOpen] = useState(false)
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [passwordError, setPasswordError] = useState('')
-  const [passwordBusy, setPasswordBusy] = useState(false)
-
   const [renameTarget, setRenameTarget] = useState<PasskeyCredential | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [renameError, setRenameError] = useState('')
@@ -62,6 +55,13 @@ export function AccountSecurityPanel({
 
   const [deleteTarget, setDeleteTarget] = useState<PasskeyCredential | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  const modalOpen = usernameOpen || Boolean(renameTarget) || Boolean(deleteTarget)
+
+  useEffect(() => {
+    onModalOpenChange?.(modalOpen)
+    return () => onModalOpenChange?.(false)
+  }, [modalOpen, onModalOpenChange])
 
   const load = useCallback(async () => {
     try {
@@ -110,47 +110,6 @@ export function AccountSecurityPanel({
       setUsernameError(error instanceof Error ? error.message : '保存失败')
     } finally {
       setUsernameBusy(false)
-    }
-  }
-
-  const openPassword = () => {
-    setCurrentPassword('')
-    setNewPassword('')
-    setConfirmPassword('')
-    setPasswordError('')
-    setPasswordOpen(true)
-  }
-
-  const savePassword = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (passwordBusy) return
-    const hasPassword = Boolean(security?.hasPassword)
-    if (hasPassword && !currentPassword) {
-      setPasswordError('请填写当前密码')
-      return
-    }
-    if (newPassword.length < 8) {
-      setPasswordError('新密码至少 8 位')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('两次输入的新密码不一致')
-      return
-    }
-    setPasswordBusy(true)
-    setPasswordError('')
-    try {
-      await api.setPassword({
-        ...(hasPassword ? { currentPassword } : {}),
-        newPassword,
-      })
-      setSecurity((prev) => (prev ? { ...prev, hasPassword: true } : prev))
-      setPasswordOpen(false)
-      notify(hasPassword ? '密码已修改' : '密码已设置')
-    } catch (error) {
-      setPasswordError(error instanceof Error ? error.message : '保存失败')
-    } finally {
-      setPasswordBusy(false)
     }
   }
 
@@ -228,17 +187,6 @@ export function AccountSecurityPanel({
     }
   }
 
-  const logoutRow = (
-    <button type="button" className="settings-row is-danger" onClick={onRequestLogout}>
-      <span className="settings-row-icon" aria-hidden="true">
-        <IconLogout size={18} />
-      </span>
-      <span className="settings-row-text">
-        <strong>退出登录</strong>
-      </span>
-    </button>
-  )
-
   if (loadError) {
     return (
       <section className="settings-section" aria-label="登录与安全">
@@ -247,37 +195,26 @@ export function AccountSecurityPanel({
           <p className="security-error" role="alert">
             {loadError}
           </p>
-          <div className="settings-divider" aria-hidden="true" />
-          {logoutRow}
         </div>
       </section>
     )
   }
 
-  if (!config || !security || (!config.passwordEnabled && !config.passkeyEnabled)) {
-    return (
-      <section className="settings-section" aria-label="登录与安全">
-        <h2 className="settings-section-title">登录与安全</h2>
-        <div className="settings-list panel">{logoutRow}</div>
-      </section>
-    )
-  }
-
-  const canSetPassword = Boolean(security.username)
+  if (!config || !security) return null
 
   return (
-    <section className="settings-section" aria-label="登录与安全">
-      <h2 className="settings-section-title">登录与安全</h2>
-      <div className="settings-list panel">
-        {config.passwordEnabled ? (
-          <>
+    <>
+      {!modalOpen ? (
+        <section className="settings-section" aria-label="登录与安全">
+          <h2 className="settings-section-title">登录与安全</h2>
+          <div className="settings-list panel">
             <div className="settings-row settings-row-static">
               <span className="settings-row-icon" aria-hidden="true">
                 <IconUser size={18} />
               </span>
               <span className="settings-row-text">
                 <strong>用户名</strong>
-                <em>{security.username ?? '未设置，设置后可用账密登录'}</em>
+                <em>{security.username ?? '未设置'}</em>
               </span>
               <GlassButton
                 material="tinted"
@@ -289,114 +226,85 @@ export function AccountSecurityPanel({
                 {security.username ? '修改' : '设置'}
               </GlassButton>
             </div>
-            <div className="settings-divider" aria-hidden="true" />
-            <div className="settings-row settings-row-static">
-              <span className="settings-row-icon" aria-hidden="true">
-                <IconKey size={18} />
-              </span>
-              <span className="settings-row-text">
-                <strong>密码</strong>
-                <em>
-                  {!canSetPassword
-                    ? '先设置用户名，再用账密登录'
-                    : security.hasPassword
-                      ? '已设置，可用于账密登录'
-                      : '未设置'}
-                </em>
-              </span>
-              <GlassButton
-                material="tinted"
-                size="md"
-                className="security-action bg-white/70 text-ink"
-                onClick={openPassword}
-                disabled={!canSetPassword}
-                aria-label={security.hasPassword ? '修改密码' : '设置密码'}
-              >
-                {security.hasPassword ? '修改' : '设置'}
-              </GlassButton>
-            </div>
-          </>
-        ) : null}
 
-        {config.passkeyEnabled ? (
-          <>
-            {config.passwordEnabled ? (
-              <div className="settings-divider" aria-hidden="true" />
+            {config.passkeyEnabled ? (
+              <>
+                <div className="settings-divider" aria-hidden="true" />
+                <div className="settings-row settings-row-static">
+                  <span className="settings-row-icon" aria-hidden="true">
+                    <IconFingerprint size={18} />
+                  </span>
+                  <span className="settings-row-text">
+                    <strong>通行密钥</strong>
+                    <em>
+                      {passkeys.length > 0
+                        ? `已添加 ${passkeys.length} 枚，可继续添加`
+                        : '使用指纹、面容或安全密钥登录'}
+                    </em>
+                  </span>
+                  <GlassButton
+                    material="tinted"
+                    size="md"
+                    className="security-action bg-white/70 text-ink"
+                    onClick={() => void addPasskey()}
+                    disabled={passkeyBusy}
+                    aria-label="添加通行密钥"
+                  >
+                    {passkeyBusy ? '等待验证…' : '添加'}
+                  </GlassButton>
+                </div>
+                {passkeyError ? (
+                  <p className="field-error security-error" role="alert">
+                    {passkeyError}
+                  </p>
+                ) : null}
+                {passkeys.length > 0 ? (
+                  <div className="passkey-list">
+                    {passkeys.map((passkey) => {
+                      const label = passkey.displayName || '未命名通行密钥'
+                      return (
+                        <div className="passkey-item" key={passkey.id}>
+                          <span className="passkey-item-icon" aria-hidden="true">
+                            <IconFingerprint size={16} />
+                          </span>
+                          <span className="passkey-item-text">
+                            <strong>{label}</strong>
+                            <em>{passkeyMeta(passkey)}</em>
+                          </span>
+                          <GlassButton
+                            material="tinted"
+                            size="md"
+                            className="security-icon-btn w-9 !px-0 bg-white/65 text-ink"
+                            onClick={() => openRename(passkey)}
+                            aria-label={`重命名通行密钥 ${label}`}
+                            title="重命名"
+                          >
+                            <IconEdit size={14} />
+                          </GlassButton>
+                          <GlassButton
+                            material="tinted"
+                            size="md"
+                            className="security-icon-btn w-9 !px-0 bg-white/65 text-danger"
+                            onClick={() => setDeleteTarget(passkey)}
+                            aria-label={`删除通行密钥 ${label}`}
+                            title="删除"
+                          >
+                            <IconTrash size={14} />
+                          </GlassButton>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </>
             ) : null}
-            <div className="settings-row settings-row-static">
-              <span className="settings-row-icon" aria-hidden="true">
-                <IconFingerprint size={18} />
-              </span>
-              <span className="settings-row-text">
-                <strong>通行密钥</strong>
-                <em>
-                  {passkeys.length > 0
-                    ? `已添加 ${passkeys.length} 枚，可用指纹、面容或安全密钥登录`
-                    : '使用指纹、面容或安全密钥登录'}
-                </em>
-              </span>
-              <GlassButton
-                material="tinted"
-                size="md"
-                className="security-action bg-white/70 text-ink"
-                onClick={() => void addPasskey()}
-                disabled={passkeyBusy}
-                aria-label="添加通行密钥"
-              >
-                {passkeyBusy ? '等待验证…' : '添加'}
-              </GlassButton>
-            </div>
-            {passkeyError ? (
-              <p className="field-error security-error" role="alert">
-                {passkeyError}
-              </p>
-            ) : null}
-            {passkeys.length > 0 ? (
-              <div className="passkey-list">
-                {passkeys.map((passkey) => {
-                  const label = passkey.displayName || '未命名通行密钥'
-                  return (
-                    <div className="passkey-item" key={passkey.id}>
-                      <span className="passkey-item-icon" aria-hidden="true">
-                        <IconFingerprint size={16} />
-                      </span>
-                      <span className="passkey-item-text">
-                        <strong>{label}</strong>
-                        <em>{passkeyMeta(passkey)}</em>
-                      </span>
-                      <GlassButton
-                        material="tinted"
-                        size="md"
-                        className="security-icon-btn w-9 !px-0 bg-white/65 text-ink"
-                        onClick={() => openRename(passkey)}
-                        aria-label={`重命名通行密钥 ${label}`}
-                        title="重命名"
-                      >
-                        <IconEdit size={14} />
-                      </GlassButton>
-                      <GlassButton
-                        material="tinted"
-                        size="md"
-                        className="security-icon-btn w-9 !px-0 bg-white/65 text-danger"
-                        onClick={() => setDeleteTarget(passkey)}
-                        aria-label={`删除通行密钥 ${label}`}
-                        title="删除"
-                      >
-                        <IconTrash size={14} />
-                      </GlassButton>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : null}
-          </>
-        ) : null}
-        <div className="settings-divider" aria-hidden="true" />
-        {logoutRow}
-      </div>
+          </div>
+        </section>
+      ) : null}
 
       <GlassDialog
         open={usernameOpen}
+        dismissible={false}
         onOpenChange={(open) => {
           if (!open && !usernameBusy) setUsernameOpen(false)
         }}
@@ -427,14 +335,13 @@ export function AccountSecurityPanel({
               </p>
             ) : null}
             <GlassDialogFooter>
-              <GlassButton
-                material="tinted"
-                size="lg"
-                className="bg-white/70 text-ink"
+              <button
+                type="button"
+                className="dialog-cancel-btn"
                 onClick={() => setUsernameOpen(false)}
               >
                 取消
-              </GlassButton>
+              </button>
               <GlassButton
                 material="tinted"
                 size="lg"
@@ -450,97 +357,8 @@ export function AccountSecurityPanel({
       </GlassDialog>
 
       <GlassDialog
-        open={passwordOpen}
-        onOpenChange={(open) => {
-          if (!open && !passwordBusy) setPasswordOpen(false)
-        }}
-      >
-        <GlassDialogContent>
-          <GlassDialogTitle>{security.hasPassword ? '修改密码' : '设置密码'}</GlassDialogTitle>
-          <form className="security-dialog-form" onSubmit={savePassword}>
-            {security.hasPassword ? (
-              <div className="field">
-                <label htmlFor="account-password-current">当前密码</label>
-                <GlassInput
-                  id="account-password-current"
-                  type="password"
-                  value={currentPassword}
-                  autoComplete="current-password"
-                  size="lg"
-                  material="tinted"
-                  className="w-full bg-white/70 text-ink"
-                  clearable={false}
-                  onValueChange={(next) => {
-                    setCurrentPassword(next)
-                    setPasswordError('')
-                  }}
-                />
-              </div>
-            ) : null}
-            <div className="field">
-              <label htmlFor="account-password-new">新密码</label>
-              <GlassInput
-                id="account-password-new"
-                type="password"
-                value={newPassword}
-                autoComplete="new-password"
-                size="lg"
-                material="tinted"
-                className="w-full bg-white/70 text-ink"
-                clearable={false}
-                onValueChange={(next) => {
-                  setNewPassword(next)
-                  setPasswordError('')
-                }}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="account-password-confirm">确认新密码</label>
-              <GlassInput
-                id="account-password-confirm"
-                type="password"
-                value={confirmPassword}
-                autoComplete="new-password"
-                size="lg"
-                material="tinted"
-                className="w-full bg-white/70 text-ink"
-                clearable={false}
-                onValueChange={(next) => {
-                  setConfirmPassword(next)
-                  setPasswordError('')
-                }}
-              />
-            </div>
-            {passwordError ? (
-              <p className="field-error" role="alert">
-                {passwordError}
-              </p>
-            ) : null}
-            <GlassDialogFooter>
-              <GlassButton
-                material="tinted"
-                size="lg"
-                className="bg-white/70 text-ink"
-                onClick={() => setPasswordOpen(false)}
-              >
-                取消
-              </GlassButton>
-              <GlassButton
-                material="tinted"
-                size="lg"
-                type="submit"
-                className="dialog-primary bg-rose-deep text-white"
-                disabled={passwordBusy}
-              >
-                {passwordBusy ? '保存中…' : '保存'}
-              </GlassButton>
-            </GlassDialogFooter>
-          </form>
-        </GlassDialogContent>
-      </GlassDialog>
-
-      <GlassDialog
         open={Boolean(renameTarget)}
+        dismissible={false}
         onOpenChange={(open) => {
           if (!open && !renameBusy) setRenameTarget(null)
         }}
@@ -571,14 +389,13 @@ export function AccountSecurityPanel({
               </p>
             ) : null}
             <GlassDialogFooter>
-              <GlassButton
-                material="tinted"
-                size="lg"
-                className="bg-white/70 text-ink"
+              <button
+                type="button"
+                className="dialog-cancel-btn"
                 onClick={() => setRenameTarget(null)}
               >
                 取消
-              </GlassButton>
+              </button>
               <GlassButton
                 material="tinted"
                 size="lg"
@@ -596,6 +413,7 @@ export function AccountSecurityPanel({
       <GlassDialog
         alert
         open={Boolean(deleteTarget)}
+        dismissible={false}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null)
         }}
@@ -606,7 +424,7 @@ export function AccountSecurityPanel({
             「{deleteTarget?.displayName || '未命名通行密钥'}」删除后将无法再用它登录。
           </GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose className="dialog-cancel-btn">取消</GlassDialogClose>
             <GlassDialogClose
               variant="solid"
               className="dialog-primary"
@@ -618,6 +436,6 @@ export function AccountSecurityPanel({
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
-    </section>
+    </>
   )
 }

@@ -3,11 +3,10 @@ import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/br
 import { api } from '../api'
 import type { AuthConfig, User } from '@cardvault/shared/types'
 import { GlassButton, GlassCard, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
-import { IconFingerprint, IconQQ, IconUser } from './icons'
+import { IconFingerprint, IconQQ } from './icons'
 
 type Phase = 'loading' | 'ready' | 'scanned' | 'expired' | 'error'
-type Method = 'qq' | 'password' | 'passkey'
+type Method = 'qq' | 'passkey'
 
 const DUST = [
   { left: '12%', top: '22%', dur: '13s', delay: '0s', drift: '28px' },
@@ -23,7 +22,6 @@ const DUST = [
 
 const METHOD_META: Record<Method, { label: string; title: string; icon: typeof IconQQ }> = {
   qq: { label: 'QQ', title: '使用 QQ 登录 CardVault', icon: IconQQ },
-  password: { label: '账密', title: '使用账密登录 CardVault', icon: IconUser },
   passkey: { label: '通行密钥', title: '使用通行密钥登录 CardVault', icon: IconFingerprint },
 }
 
@@ -109,7 +107,6 @@ function LoginPanel({
   const methods = useMemo(() => {
     const list: Method[] = []
     if (config.qqEnabled) list.push('qq')
-    if (config.passwordEnabled) list.push('password')
     if (config.passkeyEnabled) list.push('passkey')
     return list
   }, [config])
@@ -186,9 +183,6 @@ function LoginPanel({
       ) : null}
 
       {active === 'qq' ? <QqQrPanel onAuthed={onAuthed} /> : null}
-      {active === 'password' ? (
-        <PasswordPanel allowRegister={config.allowRegister} onAuthed={onAuthed} />
-      ) : null}
       {active === 'passkey' ? <PasskeyPanel onAuthed={onAuthed} /> : null}
 
       {config.devAuth ? (
@@ -327,123 +321,6 @@ function QqQrPanel({ onAuthed }: { onAuthed: (user: User) => void }) {
         </div>
       ) : null}
     </>
-  )
-}
-
-function PasswordPanel({
-  allowRegister,
-  onAuthed,
-}: {
-  allowRegister: boolean
-  onAuthed: (user: User) => void
-}) {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (busy) return
-    const name = username.trim()
-    if (!name) {
-      setError('请填写用户名')
-      return
-    }
-    if (!password) {
-      setError('请填写密码')
-      return
-    }
-    if (mode === 'register' && password.length < 8) {
-      setError('密码至少 8 位')
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      if (mode === 'register') {
-        await api.passwordRegister({ username: name, password, nickname: name })
-      } else {
-        await api.passwordLogin({ username: name, password })
-      }
-      const { user } = await api.me()
-      onAuthed(user)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : mode === 'register' ? '注册失败' : '登录失败')
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form className="login-form" onSubmit={submit} noValidate>
-      <div className="field">
-        <label htmlFor="login-username">用户名</label>
-        <GlassInput
-          id="login-username"
-          value={username}
-          maxLength={40}
-          autoComplete="username"
-          size="lg"
-          material="tinted"
-          className="w-full bg-white/70 text-ink"
-          clearLabel="清空"
-          onValueChange={(next) => {
-            setUsername(next)
-            setError('')
-          }}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="login-password">密码</label>
-        <GlassInput
-          id="login-password"
-          type="password"
-          value={password}
-          autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-          size="lg"
-          material="tinted"
-          className="w-full bg-white/70 text-ink"
-          clearable={false}
-          onValueChange={(next) => {
-            setPassword(next)
-            setError('')
-          }}
-        />
-      </div>
-      {error ? (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <GlassButton
-        material="tinted"
-        size="lg"
-        type="submit"
-        className="login-submit bg-rose-deep text-white"
-        disabled={busy}
-      >
-        {busy
-          ? mode === 'register'
-            ? '正在注册…'
-            : '正在登录…'
-          : mode === 'register'
-            ? '注册并进入'
-            : '登录'}
-      </GlassButton>
-      {allowRegister ? (
-        <button
-          type="button"
-          className="login-mode-switch"
-          onClick={() => {
-            setMode((current) => (current === 'login' ? 'register' : 'login'))
-            setError('')
-          }}
-        >
-          {mode === 'login' ? '还没有账号？注册新账号' : '已有账号？返回登录'}
-        </button>
-      ) : null}
-    </form>
   )
 }
 

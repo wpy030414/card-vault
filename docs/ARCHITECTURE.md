@@ -9,7 +9,7 @@
   │  /api/*、/media/*
   ▼
 Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack 打包）
-  ├─ auth.ts      @homurajs/auth 会话/账密/WebAuthn + QQ 扫码 + 开发登录
+  ├─ auth.ts      @homurajs/auth 会话/WebAuthn + QQ 扫码 + 开发登录
   ├─ account.ts   当前账号用户名、密码设置
   ├─ packs.ts     卡包 CRUD 与默认卡包补齐
   ├─ cards.ts     卡片与图片 BLOB
@@ -33,7 +33,7 @@ Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack �
 | 表 | 关键字段 | 说明 |
 | --- | --- | --- |
 | `users` | `id`、可空唯一 `username`、`nickname`、`avatar_url`、`created_at`、`updated_at` | homurajs/auth 本地身份锚点；卡片、卡包、裁切模式都引用其 `id` |
-| `passwords` | `user_id` 主键、`password_hash`（scrypt） | 账密凭证，1:1 用户 |
+| `passwords` | `user_id` 主键、`password_hash`（scrypt） | 随 auth 表结构保留，当前已停用账密登录，不再读写 |
 | `oidc_identity_links` | `user_id`、`provider`、`provider_sub`、`raw_profile` | 外部身份关联；QQ 扫码/QQ OAuth/开发登录统一为 provider `qq` |
 | `webauthn_credentials` | credential `id`、`user_id`、`public_key`、`counter`、`device_type`、`backed_up`、`display_name`、`last_used_at` | 通行密钥凭证，1:N 用户 |
 | `refresh_tokens` | `token_hash`、`family_id`、`sid`、`sub`、`expires_at`、`used_at`、`profile` | homurajs/auth 会话续期表（rotate + family 吊销） |
@@ -47,17 +47,17 @@ Hono（@hono/node-server，开发时 Node 直接执行 TS，生产由 vp pack �
 
 ## 3. 认证与会话（@homurajs/auth）
 
-- **表与 Store**：`schema.ts` 原样并入 `sqliteAuthTables`；`initAuth()` 在 `initDb()` 之后用 `createDrizzle{User,Password,Session,OidcLink,WebauthnCredential}Store` 构造 `SessionManager`、`PasswordProvider`、`WebAuthProvider` 与 `createDefaultIdentityResolver`。
-- **中间件与路由**：`sessionMiddleware` 挂在 `/api/*` 与 `/media/*`，校验 access Cookie（兼容 Bearer），过期时用 refresh Cookie 透明轮换并重发，并发刷新单飞。`createAuthRoutes` 挂在 `/api`，提供账密 `/api/auth/password/*`、`/api/auth/refresh`、`/api/auth/logout`；`createWebAuthnRoutes`（通行密钥开启时）挂在 `/api`，提供 `/api/auth/webauthn/*`；挑战 Cookie 路径设为 `/api/auth/webauthn`。
-- **账号接口**：`GET /api/account/security`、`PUT /api/account/username`、`PUT /api/account/password`。修改密码先经 `PasswordProvider.changePassword`/`setPassword`，再 `revokeUser` 吊销全部 refresh token 并为当前请求换发新会话，保持当前设备在线。
-- **配置**：`AUTH_QQ_ENABLED`、`AUTH_PASSWORD_ENABLED`、`AUTH_PASSKEY_ENABLED` 独立开关（默认开），`AUTH_ALLOW_REGISTER` 控制登录页自助注册，`AUTH_BOOTSTRAP_USERNAME/PASSWORD` 启动时幂等创建账号并设密码；`AUTH_SESSION_SECRET` 至少 32 字符，缺省在 `DATA_DIR/.auth-secret` 生成并持久化；`AUTH_ACCESS_TTL_SEC` 默认 7200，`SESSION_DAYS=0` 时 refresh TTL 为 400 天；`WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS` 缺省按 `PUBLIC_URL` 推导（非 production 附带开发端口）。
+- **表与 Store**：`schema.ts` 原样并入 `sqliteAuthTables`；`initAuth()` 在 `initDb()` 之后用 `createDrizzle{User,Session,OidcLink,WebauthnCredential}Store` 构造 `SessionManager`、`WebAuthProvider` 与 `createDefaultIdentityResolver`（不再构造 `PasswordProvider`，也不挂载账密路由）。
+- **中间件与路由**：`sessionMiddleware` 挂在 `/api/*` 与 `/media/*`，校验 access Cookie（兼容 Bearer），过期时用 refresh Cookie 透明轮换并重发，并发刷新单飞。`createAuthRoutes` 挂在 `/api`，只提供 `/api/auth/refresh` 与 `/api/auth/logout`；`createWebAuthnRoutes`（通行密钥开启时）挂在 `/api`，提供 `/api/auth/webauthn/*`；挑战 Cookie 路径设为 `/api/auth/webauthn`。
+- **账号接口**：`GET /api/account/security`（用户名）与 `PUT /api/account/username`（设置展示用户名）；用户名不再是登录凭据，显示在设置页账号卡头像右侧，并作为 WebAuthn 的 userName。
+- **配置**：`AUTH_QQ_ENABLED`、`AUTH_PASSKEY_ENABLED` 独立开关（默认开），至少开启一种或 `DEV_AUTH`；`AUTH_SESSION_SECRET` 至少 32 字符，缺省在 `DATA_DIR/.auth-secret` 生成并持久化；`AUTH_ACCESS_TTL_SEC` 默认 7200，`SESSION_DAYS=0` 时 refresh TTL 为 400 天；`WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS` 缺省按 `PUBLIC_URL` 推导（非 production 附带开发端口）。
 - **QQ 扫码**：
   1. 浏览器 `POST /api/auth/qq/qr`；服务端请求 `ssl.ptlogin2.qq.com/ptqrshow`，保存 `qrsig` 与 `ptqrtoken = hash33(qrsig)`，返回 PNG data URL。
   2. 浏览器轮询 `GET /api/auth/qq/qr/:token`；服务端带 `qrsig` 请求 `ptqrlogin`，`ptuiCB` 返回 65/66/67/0。
   3. 成功时取出 `uin`，用 `provider = 'qq'`、`provider_sub = 'qq:<uin>'` 交给 `identityResolver` 找/建本地用户并同步昵称头像，再用 `SessionManager` 创建会话，下发 `cv_access`/`cv_refresh` Cookie。
 - **可选 QQ 互联 OAuth**：`QQ_APP_ID/QQ_APP_KEY` 配置后提供 `/api/auth/direct`、`/api/auth/qq/start|callback`；回调换取 openid 后以 `provider_sub = openid` 走同一身份解析器。
 - **开发登录**：`DEV_AUTH=1` 时 `POST /api/auth/dev/login` 以 `provider_sub = dev:local` 解析本地用户并签发会话，与旧数据保持同一用户。
-- **通行密钥**：`WebAuthProvider` 使用 `residentKey: 'required'`，challenge 存进程内 TTL-KV；注册要求已登录，登录为 discoverable credential，匿名 challenge 绑定 HttpOnly `homura_wa_bind` Cookie；删除最后一枚凭证前检查是否还有密码或外部身份。
+- **通行密钥**：`WebAuthProvider` 使用 `residentKey: 'required'`，challenge 存进程内 TTL-KV；注册要求已登录，登录为 discoverable credential，匿名 challenge 绑定 HttpOnly `homura_wa_bind` Cookie；同一账号可绑定多枚凭证（`webauthn_credentials` 1:N）；删除最后一枚凭证前检查是否还有外部身份（QQ/开发登录）。
 
 ## 4. 手牌环几何
 
@@ -82,7 +82,7 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - `PATCH /api/cards/:id` 只更新标题与日期；校验与创建一致。
 - 端详左上角菜单提供编辑/删除；编辑用轻量弹窗，删除先确认，再播放缩小淡出动画。
 - 端详屏幕左右两侧提供上一张/下一张玻璃按钮，按当前卡包列表顺序切换；到列表两端时禁用。
-- 设置页承接 QQ 头像昵称、登录与安全、自定义裁切模式与退出登录；退出仍需二次确认，分组不显示「收藏匣」标题。
+- 设置页账号卡展示头像与用户名（在头像右侧）及右侧的退出登录按钮；「登录与安全」提供用户名设置与多枚通行密钥管理，自定义裁切模式入口保留；不显示「收藏匣」标题，退出仍需在 Liquid Glass 确认弹窗中二次确认。
 - 牌山 → 端详使用共享元素过渡：记录源卡的中心、未旋转宽高与角度，端详卡从该位置旋转、平移、缩放到位。
 
 ## 6. 卡面检测与拉正
@@ -119,4 +119,6 @@ transform = rotate(cardAngle) translateY(-R) scale(s)
 - 前端始终按当前卡包过滤本地卡片元数据；当前卡包 id 存在 `localStorage`，无效时回退到列表中的第一个卡包。切换卡包会重新挂载手牌环，从该卡包第一张开始展示。
 - 底部 `BottomTabbar` 由三个同高（48px）的 Liquid Glass 控件组成：左侧 `GlassButton`（图标按钮，打开卡包管理）、中间 `GlassTabs`（`卡片 | 设置` 分段）、右侧玫瑰色 `GlassButton`（`+`，打开收录面板）；间距 8px，玻璃仍只落在控件上。端详打开时 tabbar 不渲染。
 - 卡包管理使用普通 `.panel` 面板与玻璃控件：顶部新建输入 + 按钮，列表行显示卡包图标、名称、卡片数与当前标记，行尾为重命名/删除图标按钮；重命名与删除确认走 `GlassDialog`。
-- 卡片页不再有顶部栏；当前卡包名以 chip 显示在底部进度 `x/y` 左侧。设置页 `SettingsScreen` 是普通可滚动页面，顶部只有「设置」标题（不显示 CardVault 与「收藏匣」字样），包含账号资料、登录与安全（用户名/密码/通行密钥）、自定义裁切模式与退出登录。
+- 卡片页不再有顶部栏；当前卡包名以 chip 显示在底部进度 `x/y` 左侧。设置页 `SettingsScreen` 是普通可滚动页面，顶部只有「设置」标题（不显示 CardVault 与「收藏匣」字样），包含账号卡（头像、用户名、退出登录）、登录与安全（用户名、多枚通行密钥）与自定义裁切模式入口。
+- 弹窗交互：所有 `GlassDialog` 传 `dismissible={false}`，自定义 `.sheet-backdrop` 取消点击外部关闭并移除 Esc 处理，只能通过界面按钮退出；所有「取消」按钮用实色 `.dialog-cancel-btn`，不使用 Liquid Glass。
+- 玻璃叠层隔离：嵌套弹窗打开时（卡包重命名/删除、裁切模式删除、设置页安全弹窗）暂不渲染下层面板（`.sheet` 或登录与安全面板），使其玻璃视图从引擎与折光采样中移除；其余下层内容挂 `data-glass-skip`，避免下层 Liquid Glass 的光/折射干扰上层弹窗控件。

@@ -7,7 +7,7 @@ import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { createAuthRoutes, sessionMiddleware } from '@homurajs/auth/hono'
 import { createWebAuthnRoutes } from '@homurajs/auth/webauthn'
-import { getAccountSecurity, updatePassword, updateUsername } from './account.ts'
+import { getAccountSecurity, updateUsername } from './account.ts'
 import {
   cleanupExpiredRefreshTokens,
   createLoginAttempt,
@@ -139,22 +139,10 @@ const authMiddleware = sessionMiddleware(authRuntime.sessions, { secure: config.
 app.use('/api/*', authMiddleware)
 app.use('/media/*', authMiddleware)
 
-// 登录/注册限流：账号密码接口为 SDK 路由，按 IP 加一层保护
-app.use('/api/auth/password/login', async (c, next) => {
-  rateLimit(c, 'password-login', 30, 5 * 60 * 1000)
-  await next()
-})
-app.use('/api/auth/password/register', async (c, next) => {
-  rateLimit(c, 'password-register', 10, 5 * 60 * 1000)
-  await next()
-})
-
 app.route(
   '/api',
   createAuthRoutes({
     sessions: authRuntime.sessions,
-    password: config.passwordAuthEnabled ? authRuntime.passwordProvider : undefined,
-    allowRegister: config.allowRegister,
     secure: config.secureCookies,
   }),
 )
@@ -177,7 +165,6 @@ app.get('/api/health', (c) =>
   sendJson(c, 200, {
     ok: true,
     qqEnabled: config.qqAuthEnabled,
-    passwordEnabled: config.passwordAuthEnabled,
     passkeyEnabled: config.passkeyAuthEnabled,
     devAuth: config.devAuth,
   }),
@@ -187,8 +174,6 @@ app.get('/api/auth/config', (c) =>
   sendJson(c, 200, {
     qqEnabled: config.qqAuthEnabled,
     qqDirectEnabled: config.qqOAuthEnabled,
-    passwordEnabled: config.passwordAuthEnabled,
-    allowRegister: config.allowRegister,
     passkeyEnabled: config.passkeyAuthEnabled,
     devAuth: config.devAuth,
     publicUrl: config.publicUrl,
@@ -275,12 +260,6 @@ app.put('/api/account/username', async (c) => {
   return sendJson(c, 200, {
     user: await updateUsername(c, body as Record<string, unknown>),
   })
-})
-
-app.put('/api/account/password', async (c) => {
-  const body = await readJson(c)
-  if (!body || typeof body !== 'object') throw new HttpError(400, '请求体格式错误', 'invalid_body')
-  return sendJson(c, 200, await updatePassword(c, body as Record<string, unknown>))
 })
 
 app.get('/api/cards', async (c) => {

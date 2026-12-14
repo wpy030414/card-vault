@@ -165,6 +165,37 @@ body::before {
   color: #fff;
 }
 
+/* 对话框里的「取消」统一用实色按钮，不用 liquid glass */
+.dialog-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  min-width: 0;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(166, 79, 92, 0.22);
+  background-color: #f5e7e5;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(146, 72, 84, 0.08);
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.dialog-cancel-btn:hover {
+  background-color: #faefed;
+}
+
+.dialog-cancel-btn:active {
+  transform: scale(0.97);
+}
+
 /* ── 普通面板（玻璃只用于控件，面板保持自己的底色） ── */
 
 .panel {

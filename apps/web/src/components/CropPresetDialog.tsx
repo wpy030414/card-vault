@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { CropPreset, CropQuad } from '@cardvault/shared/types'
 import type { Quad } from '../lib/detectCard'
 import { prepareImage, type PreparedImage } from '../lib/image'
@@ -66,19 +66,6 @@ export function CropPresetDialog({
     onClose()
   }, [goList, onClose, view])
 
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (pendingDelete) {
-        setPendingDelete(null)
-        return
-      }
-      requestClose()
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [pendingDelete, requestClose])
-
   const loadFile = async (file: File) => {
     setLoading(true)
     setError('')
@@ -123,186 +110,186 @@ export function CropPresetDialog({
   }
 
   return (
-    <div
-      className="sheet-backdrop"
-      onClick={(event) => event.target === event.currentTarget && !pendingDelete && requestClose()}
-    >
-      <section
-        className="sheet panel preset-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label="自定义裁切模式"
-      >
-        <header className="sheet-head">
-          <div className="sheet-heading">
-            <span className="sheet-title">自定义裁切模式</span>
-            <span className="sheet-sub">
-              {view === 'create'
-                ? '用一张示例照片定义四角的相对落点'
-                : '同一拍摄位置下，四角落点可以直接复用'}
-            </span>
-          </div>
-          <div className="sheet-head-actions">
-            {view === 'create' ? (
+    <div className="sheet-backdrop">
+      {!pendingDelete ? (
+        <section
+          className="sheet panel preset-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label="自定义裁切模式"
+        >
+          <header className="sheet-head">
+            <div className="sheet-heading">
+              <span className="sheet-title">自定义裁切模式</span>
+              <span className="sheet-sub">
+                {view === 'create'
+                  ? '用一张示例照片定义四角的相对落点'
+                  : '同一拍摄位置下，四角落点可以直接复用'}
+              </span>
+            </div>
+            <div className="sheet-head-actions">
+              {view === 'create' ? (
+                <GlassButton
+                  material="tinted"
+                  size="md"
+                  icon={<IconChevronLeft size={15} />}
+                  iconPosition="start"
+                  className="bg-white/70 text-ink"
+                  onClick={goList}
+                >
+                  返回列表
+                </GlassButton>
+              ) : null}
               <GlassButton
                 material="tinted"
                 size="md"
-                icon={<IconChevronLeft size={15} />}
-                iconPosition="start"
-                className="bg-white/70 text-ink"
-                onClick={goList}
+                className="icon-btn w-10 !px-0 bg-white/70 text-ink"
+                onClick={requestClose}
+                aria-label="关闭"
               >
-                返回列表
-              </GlassButton>
-            ) : null}
-            <GlassButton
-              material="tinted"
-              size="md"
-              className="icon-btn w-10 !px-0 bg-white/70 text-ink"
-              onClick={requestClose}
-              aria-label="关闭"
-            >
-              <IconClose size={17} />
-            </GlassButton>
-          </div>
-        </header>
-
-        <div className="sheet-body">
-          {view === 'list' ? (
-            presets.length === 0 ? (
-              <div className="preset-empty">
-                <span className="preset-empty-mark">
-                  <IconCrop size={28} />
-                </span>
-                <p>还没有自定义裁切模式</p>
-                <span>
-                  用一张示例照片框出四角并保存；之后同类照片在裁切页一键落点，不用每次重新拖。
-                </span>
-              </div>
-            ) : (
-              <div className="preset-list">
-                {presets.map((preset) => (
-                  <div className="preset-item" key={preset.id}>
-                    <PresetThumb quad={preset.quad} />
-                    <div className="preset-item-text">
-                      <strong>{preset.name}</strong>
-                      <span>
-                        {quadSummary(preset.quad)} · 保存于 {formatSavedAt(preset.createdAt)}
-                      </span>
-                    </div>
-                    <GlassButton
-                      material="tinted"
-                      size="md"
-                      className="preset-delete w-10 !px-0 bg-white/65 text-danger"
-                      onClick={() => setPendingDelete(preset)}
-                      aria-label={`删除模式 ${preset.name}`}
-                      title="删除模式"
-                    >
-                      <IconTrash size={16} />
-                    </GlassButton>
-                  </div>
-                ))}
-              </div>
-            )
-          ) : (
-            <>
-              <div className="field preset-name-field">
-                <label htmlFor="preset-name">
-                  模式名称
-                  <em>{Array.from(name).length}/24</em>
-                </label>
-                <GlassInput
-                  id="preset-name"
-                  value={name}
-                  maxLength={24}
-                  placeholder="例如：深色桌面 · 左上斜放"
-                  autoComplete="off"
-                  size="lg"
-                  material="tinted"
-                  className="w-full bg-white/70 text-ink"
-                  clearLabel="清空"
-                  onValueChange={(next) => {
-                    setName(next)
-                    setError('')
-                  }}
-                />
-              </div>
-
-              {prepared ? (
-                <CropEditor
-                  prepared={prepared}
-                  sideLabel="示例照片"
-                  initialQuad={null}
-                  presetMode
-                  onBack={() => setPrepared(null)}
-                  onSavePreset={savePreset}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className="preset-pick"
-                  onClick={() => fileInput.current?.click()}
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <span className="spinner" />
-                      <span>读取图片…</span>
-                    </>
-                  ) : (
-                    <>
-                      <IconImage size={30} />
-                      <span>选择一张示例照片</span>
-                      <em>任何一张用这套固定位置拍的照片都可以</em>
-                    </>
-                  )}
-                </button>
-              )}
-
-              {error ? (
-                <p className="preset-error" role="alert">
-                  {error}
-                </p>
-              ) : null}
-
-              <input
-                ref={fileInput}
-                className="visually-hidden"
-                type="file"
-                accept="image/*"
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  event.target.value = ''
-                  if (file) void loadFile(file)
-                }}
-              />
-            </>
-          )}
-        </div>
-
-        {view === 'list' ? (
-          <footer className="sheet-foot">
-            <span className="sheet-note">
-              {presets.length} / 60 · 只保存四角落点，不保存照片本身
-            </span>
-            <div className="sheet-foot-right">
-              <GlassButton
-                material="tinted"
-                size="lg"
-                icon={<IconPlus size={17} />}
-                iconPosition="start"
-                className="bg-rose-deep text-white"
-                onClick={openCreate}
-              >
-                新建模式
+                <IconClose size={17} />
               </GlassButton>
             </div>
-          </footer>
-        ) : null}
-      </section>
+          </header>
+
+          <div className="sheet-body">
+            {view === 'list' ? (
+              presets.length === 0 ? (
+                <div className="preset-empty">
+                  <span className="preset-empty-mark">
+                    <IconCrop size={28} />
+                  </span>
+                  <p>还没有自定义裁切模式</p>
+                  <span>
+                    用一张示例照片框出四角并保存；之后同类照片在裁切页一键落点，不用每次重新拖。
+                  </span>
+                </div>
+              ) : (
+                <div className="preset-list">
+                  {presets.map((preset) => (
+                    <div className="preset-item" key={preset.id}>
+                      <PresetThumb quad={preset.quad} />
+                      <div className="preset-item-text">
+                        <strong>{preset.name}</strong>
+                        <span>
+                          {quadSummary(preset.quad)} · 保存于 {formatSavedAt(preset.createdAt)}
+                        </span>
+                      </div>
+                      <GlassButton
+                        material="tinted"
+                        size="md"
+                        className="preset-delete w-10 !px-0 bg-white/65 text-danger"
+                        onClick={() => setPendingDelete(preset)}
+                        aria-label={`删除模式 ${preset.name}`}
+                        title="删除模式"
+                      >
+                        <IconTrash size={16} />
+                      </GlassButton>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : (
+              <>
+                <div className="field preset-name-field">
+                  <label htmlFor="preset-name">
+                    模式名称
+                    <em>{Array.from(name).length}/24</em>
+                  </label>
+                  <GlassInput
+                    id="preset-name"
+                    value={name}
+                    maxLength={24}
+                    placeholder="例如：深色桌面 · 左上斜放"
+                    autoComplete="off"
+                    size="lg"
+                    material="tinted"
+                    className="w-full bg-white/70 text-ink"
+                    clearLabel="清空"
+                    onValueChange={(next) => {
+                      setName(next)
+                      setError('')
+                    }}
+                  />
+                </div>
+
+                {prepared ? (
+                  <CropEditor
+                    prepared={prepared}
+                    sideLabel="示例照片"
+                    initialQuad={null}
+                    presetMode
+                    onBack={() => setPrepared(null)}
+                    onSavePreset={savePreset}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="preset-pick"
+                    onClick={() => fileInput.current?.click()}
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <span className="spinner" />
+                        <span>读取图片…</span>
+                      </>
+                    ) : (
+                      <>
+                        <IconImage size={30} />
+                        <span>选择一张示例照片</span>
+                        <em>任何一张用这套固定位置拍的照片都可以</em>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {error ? (
+                  <p className="preset-error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+
+                <input
+                  ref={fileInput}
+                  className="visually-hidden"
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (file) void loadFile(file)
+                  }}
+                />
+              </>
+            )}
+          </div>
+
+          {view === 'list' ? (
+            <footer className="sheet-foot">
+              <span className="sheet-note">
+                {presets.length} / 60 · 只保存四角落点，不保存照片本身
+              </span>
+              <div className="sheet-foot-right">
+                <GlassButton
+                  material="tinted"
+                  size="lg"
+                  icon={<IconPlus size={17} />}
+                  iconPosition="start"
+                  className="bg-rose-deep text-white"
+                  onClick={openCreate}
+                >
+                  新建模式
+                </GlassButton>
+              </div>
+            </footer>
+          ) : null}
+        </section>
+      ) : null}
 
       <GlassDialog
         alert
+        dismissible={false}
         open={Boolean(pendingDelete)}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
@@ -314,7 +301,7 @@ export function CropPresetDialog({
             「{pendingDelete?.name}」的四角落点会被移除，已经收入的卡片不受影响。
           </GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose className="dialog-cancel-btn">取消</GlassDialogClose>
             <GlassDialogClose
               variant="solid"
               className="dialog-primary"

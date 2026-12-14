@@ -5,6 +5,7 @@ test.describe('登录与访问控制', () => {
   test('未登录时看不到圆环，接口返回 401', async ({ page, request }) => {
     await page.goto('/')
     await expect(page.getByText('使用 QQ 登录 CardVault')).toBeVisible()
+    await expect(page.getByRole('radio', { name: '账密' })).toHaveCount(0)
     await expect(page.locator('.vault')).toHaveCount(0)
 
     expect((await request.get('/api/me')).status()).toBe(401)

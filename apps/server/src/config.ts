@@ -70,19 +70,10 @@ function envEnabled(name: string, fallback: boolean): boolean {
 }
 
 const qqAuthEnabled = envEnabled('AUTH_QQ_ENABLED', true)
-const passwordAuthEnabled = envEnabled('AUTH_PASSWORD_ENABLED', true)
 const passkeyAuthEnabled = envEnabled('AUTH_PASSKEY_ENABLED', true)
-const allowRegister = envEnabled('AUTH_ALLOW_REGISTER', false)
-const bootstrapUsername = process.env.AUTH_BOOTSTRAP_USERNAME?.trim() ?? ''
-const bootstrapPassword = process.env.AUTH_BOOTSTRAP_PASSWORD ?? ''
 
-if (!qqAuthEnabled && !passwordAuthEnabled && !passkeyAuthEnabled && !devAuth) {
-  throw new Error(
-    '至少需要开启一种登录方式：AUTH_QQ_ENABLED / AUTH_PASSWORD_ENABLED / AUTH_PASSKEY_ENABLED',
-  )
-}
-if (bootstrapPassword && !passwordAuthEnabled) {
-  console.warn('[cardvault] AUTH_PASSWORD_ENABLED=0 时忽略 AUTH_BOOTSTRAP_* 配置')
+if (!qqAuthEnabled && !passkeyAuthEnabled && !devAuth) {
+  throw new Error('至少需要开启一种登录方式：AUTH_QQ_ENABLED / AUTH_PASSKEY_ENABLED')
 }
 
 function normalizeOrigin(value: string): string {
@@ -146,11 +137,7 @@ export const config = {
   qqAppKey,
   qqAuthEnabled,
   qqOAuthEnabled: qqAuthEnabled && Boolean(qqAppId && qqAppKey),
-  passwordAuthEnabled,
   passkeyAuthEnabled,
-  allowRegister,
-  bootstrapUsername,
-  bootstrapPassword,
   webauthnOrigins,
   webauthnRpId,
   webauthnRpName: 'CardVault',

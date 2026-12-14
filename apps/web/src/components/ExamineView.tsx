@@ -166,14 +166,7 @@ export function ExamineView({
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (editing) {
-          setEditing(false)
-          return
-        }
-        if (confirmDelete) {
-          setConfirmDelete(false)
-          return
-        }
+        if (editing || confirmDelete) return
         if (menuOpen) {
           setMenuOpen(false)
           return
@@ -429,12 +422,12 @@ export function ExamineView({
         </div>
       </div>
 
-      <GlassDialog alert open={confirmDelete} onOpenChange={setConfirmDelete}>
+      <GlassDialog alert dismissible={false} open={confirmDelete} onOpenChange={setConfirmDelete}>
         <GlassDialogContent>
           <GlassDialogTitle>删除这张卡？</GlassDialogTitle>
           <GlassDialogDescription>删除后无法恢复。</GlassDialogDescription>
           <GlassDialogFooter>
-            <GlassDialogClose>取消</GlassDialogClose>
+            <GlassDialogClose className="dialog-cancel-btn">取消</GlassDialogClose>
             <GlassDialogClose variant="solid" className="dialog-primary" onClick={handleDelete}>
               确认删除
             </GlassDialogClose>
@@ -444,6 +437,7 @@ export function ExamineView({
 
       <GlassDialog
         open={editing}
+        dismissible={false}
         onOpenChange={(open) => {
           if (!open) setEditing(false)
         }}
@@ -496,14 +490,9 @@ export function ExamineView({
               </p>
             ) : null}
             <GlassDialogFooter>
-              <GlassButton
-                size="lg"
-                material="tinted"
-                className="bg-white/70 text-ink"
-                onClick={() => setEditing(false)}
-              >
+              <button type="button" className="dialog-cancel-btn" onClick={() => setEditing(false)}>
                 取消
-              </GlassButton>
+              </button>
               <GlassButton
                 size="lg"
                 type="submit"

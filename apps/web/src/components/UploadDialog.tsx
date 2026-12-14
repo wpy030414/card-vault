@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { api } from '../api'
 import type { Quad } from '../lib/detectCard'
 import { prepareImage, type PreparedImage } from '../lib/image'
@@ -119,14 +119,6 @@ export function UploadDialog({
     onClose()
   }, [dirty, onClose, saving])
 
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') requestClose()
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [requestClose])
-
   const startCrop = () => {
     if (!front) return
     setError('')
@@ -201,10 +193,7 @@ export function UploadDialog({
   const cropPrepared = cropSide === 'front' ? front : back
 
   return (
-    <div
-      className="sheet-backdrop"
-      onClick={(event) => event.target === event.currentTarget && requestClose()}
-    >
+    <div className="sheet-backdrop">
       <section className="sheet panel" aria-modal="true" role="dialog" aria-label="收录新卡">
         <header className="sheet-head">
           <div className="sheet-heading">

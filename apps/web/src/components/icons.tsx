@@ -180,15 +180,6 @@ export function IconUser(props: IconProps) {
   )
 }
 
-export function IconKey(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="8" cy="15" r="3.6" />
-      <path d="M10.6 12.4 20 3M16 7l2.5 2.5M13 10l2.2 2.2" />
-    </svg>
-  )
-}
-
 export function IconFingerprint(props: IconProps) {
   return (
     <svg {...base(props)}>

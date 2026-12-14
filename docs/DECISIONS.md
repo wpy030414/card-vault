@@ -117,11 +117,15 @@ D11 的暖粉配色与收藏氛围保留，但底色改为更清晰的暖橙/玫
 
 ## D25. 全面接入 @homurajs/auth 与可配置的多登录方式
 
+> 账密登录与初始账密配置已被 D29 移除；用户名改为展示名，登录方式保留 QQ 与通行密钥。
+
 认证层改为 `@homurajs/auth`：使用其 `sqliteAuthTables` 作为 `users` / `passwords` / `oidc_identity_links` / `webauthn_credentials` / `refresh_tokens` / `identity_directory` 的 schema，`SessionManager`（短期 HS256 access JWT + 轮换 opaque refresh）替代原自管 `sessions` 表，`PasswordProvider`（scrypt）与 `WebAuthProvider`（WebAuthn，`@simplewebauthn/server` + 前端 `@simplewebauthn/browser`）提供账密与通行密钥，Hono 路由分别从 `@homurajs/auth/hono` 与 `@homurajs/auth/webauthn` 挂到 `/api` 下。QQ 扫码与 QQ OAuth 不是 OIDC，保留腾讯协议适配，但身份解析、用户锚点与会话全部改走 `createDefaultIdentityResolver` + `SessionManager`：旧 `users.qq_open_id` 在迁移中写入 `oidc_identity_links`（provider `qq`，`qq:<uin>` / openid / `dev:local` 分别沿用原格式），保留原用户 id，保证已有卡片与卡包不丢；旧会话表删除，升级后需重新登录一次。
 
 三种方式通过 `AUTH_QQ_ENABLED`、`AUTH_PASSWORD_ENABLED`、`AUTH_PASSKEY_ENABLED` 独立开关（默认全开，至少留一种或 `DEV_AUTH`）；`AUTH_ALLOW_REGISTER` 控制登录页自助注册，`AUTH_BOOTSTRAP_USERNAME/PASSWORD` 用于启动时幂等配置账密账号；已登录账号也可在设置页绑定用户名/密码（`PUT /api/account/username|password`），把账密落到同一个本地用户。通行密钥开启时 `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS` 可覆盖缺省值（由 `PUBLIC_URL` 推导，非 production 附带本地 Vite 开发端口），challenge 存在进程内 TTL-KV。会话密钥优先 `AUTH_SESSION_SECRET`，未配置时在 `DATA_DIR/.auth-secret` 生成并持久化，避免每次重启把所有人踢下线；`SESSION_DAYS=0` 映射为 400 天滚动 refresh（`AUTH_ACCESS_TTL_SEC` 默认 2 小时），保留永久在线的产品语义。密码修改走自定义接口：调用 `PasswordProvider` 后 `revokeUser` 吊销其他设备的 refresh 并为当前请求换发新会话。迁移中的 `users` 重建在 `PRAGMA foreign_keys=OFF` 下执行（`db.ts` 在跑完迁移后再开外键），防止 SQLite DROP TABLE 级联误删卡片/卡包。
 
 ## D26. 卡片页去顶栏与设置页文案收敛
+
+> 设置页退出登录位置已由 D29 调整为账号卡内部右侧。
 
 卡片页完全移除顶部栏（品牌与当前卡包标签都不再显示），当前卡包名称改以纯文字 chip（无图标）形式出现在底部进度「当前/总数」左侧，方便在小屏上把全部顶部空间让给手牌环。设置页同时移除「CardVault」品牌标题和「收藏匣」分组字样，只保留「设置」标题、账号资料、登录与安全（退出登录位于该面板末尾）、裁切模式入口，所有操作含义由行标题与图标承担，避免重复品牌与多余分组注释。
 
@@ -132,3 +136,11 @@ D11 的暖粉配色与收藏氛围保留，但底色改为更清晰的暖橙/玫
 ## D28. 最新卡片视觉上置顶
 
 卡片列表按 `card_date` 倒序（同日按 `created_at`、`id` 倒序），index 越小越“晚”。手牌环的 z-index 直接随列表序号递减（`100 + count - index`）：越靠前的卡片层级越高，压在后面的卡片之上；不再按槽位从左到右递增，因此无论当前扇面滚到哪一段，最新卡片在被看到时总是在最上层。
+
+## D29. 移除账密登录，用户名改为展示名与多通行密钥
+
+私藏场景只需要 QQ 扫码与通行密钥两种入口，账密带来额外密码管理负担，因此移除登录页账密面板、`PasswordProvider`/密码路由与 `PUT /api/account/password`、`AUTH_PASSWORD_ENABLED`、`AUTH_ALLOW_REGISTER`、`AUTH_BOOTSTRAP_*` 配置；`passwords` 表随 `sqliteAuthTables` 保留但不再读写。用户名能力保留：仍可通过 `PUT /api/account/username` 设置唯一用户名，它不再用于登录，而是作为“真正的用户名”显示在设置页账号卡头像右侧（未设置时回退昵称），同时作为 WebAuthn 的 userName。同一本地账号的 `webauthn_credentials` 为 1:N，可在设置页绑定、重命名和删除多枚通行密钥；删除最后一枚前仅要求还保留了外部身份（QQ/开发登录）。退出登录按钮移入账号卡内部右侧，确认弹窗仍用 `GlassDialog`。
+
+## D30. 弹窗只通过按钮退出、取消实色与玻璃叠层隔离
+
+所有 `GlassDialog` 一律设置 `dismissible={false}`，自定义 `.sheet-backdrop` 面板移除点击外部关闭和 Esc 监听：弹窗只能通过界面上的取消/关闭/确认按钮退出，避免误触丢失输入。所有「取消」按钮改为实色 `.dialog-cancel-btn`（暖纸色实底与描边），不再使用 `GlassButton`/透明玻璃。Liquid Glass 引擎会按屏幕几何把可见玻璃按钮当成邻居互相投射光线与折射，弹窗叠在带玻璃控件的面板上时，下层按钮会干扰上层弹窗玻璃；因此在嵌套弹窗打开时暂不渲染下层面板（卡包 sheet、裁切模式 sheet、设置页登录与安全面板），并把其余下层容器标记 `data-glass-skip` 退出玻璃采样，保证上层弹窗控件干净、不被下层玻璃干扰。

@@ -41,17 +41,14 @@ export interface CropResult {
 export interface AuthConfig {
   qqEnabled: boolean
   qqDirectEnabled: boolean
-  passwordEnabled: boolean
-  allowRegister: boolean
   passkeyEnabled: boolean
   devAuth: boolean
   publicUrl: string
 }
 
-/** 账号安全状态：用户名与是否已设置密码；通行密钥列表由 /api/auth/webauthn/credentials 返回 */
+/** 账号安全状态：用户名；通行密钥列表由 /api/auth/webauthn/credentials 返回 */
 export interface AccountSecurity {
   username: string | null
-  hasPassword: boolean
 }
 
 export interface PasskeyCredential {

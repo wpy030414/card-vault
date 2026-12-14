@@ -127,12 +127,13 @@ test.describe('卡包与底部导航', () => {
   test('设置页承接头像、昵称与收藏匣入口', async ({ page }) => {
     await loginDev(page)
     await openSettings(page)
-    await expect(page.locator('.settings-profile')).toContainText('人')
+    await expect(page.locator('.settings-profile')).toBeVisible()
     await expect(page.locator('.settings-screen')).not.toContainText('CardVault')
     await expect(page.locator('.settings-screen')).not.toContainText('收藏匣')
     await expect(page.getByRole('button', { name: /自定义裁切模式/ })).toBeVisible()
-    const security = page.locator('.settings-section').filter({ hasText: '登录与安全' })
-    await expect(security.getByRole('button', { name: '退出登录', exact: true })).toBeVisible()
+    await expect(
+      page.locator('.settings-profile').getByRole('button', { name: '退出登录', exact: true }),
+    ).toBeVisible()
     await expect(page.locator('.vault')).toHaveCount(0)
     await expect(page.locator('.bottom-tabbar')).toBeVisible()
 

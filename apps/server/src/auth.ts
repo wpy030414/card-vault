@@ -3,19 +3,16 @@ import type { Context } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { and, eq, lt } from 'drizzle-orm'
 import {
-  PasswordProvider,
   SessionManager,
   WebAuthProvider,
   createDefaultIdentityResolver,
   createDrizzleOidcLinkStore,
-  createDrizzlePasswordStore,
   createDrizzleSessionStore,
   createDrizzleUserStore,
   createDrizzleWebauthnCredentialStore,
   type IdentityResolver,
   type LocalUser,
   type OidcLinkStore,
-  type PasswordStore,
   type SessionTokens,
   type UserStore,
 } from '@homurajs/auth'
@@ -37,8 +34,6 @@ export interface AuthRuntime {
   sessions: SessionManager
   userStore: UserStore
   linkStore: OidcLinkStore
-  passwordStore: PasswordStore
-  passwordProvider: PasswordProvider
   webauthn: WebAuthProvider
   identityResolver: IdentityResolver
 }
@@ -66,43 +61,12 @@ function sessionProfile(user: LocalUser): { sub: string; nickname?: string; avat
   }
 }
 
-async function bootstrapAccount(auth: AuthRuntime): Promise<void> {
-  if (!config.passwordAuthEnabled) return
-  const username = config.bootstrapUsername
-  const password = config.bootstrapPassword
-  if (!username || !password) return
-  if (Array.from(username).length > 40) {
-    console.warn('[cardvault] AUTH_BOOTSTRAP_USERNAME 超过 40 个字符，已跳过初始账号创建')
-    return
-  }
-  if (password.length < 8) {
-    console.warn('[cardvault] AUTH_BOOTSTRAP_PASSWORD 至少需要 8 个字符，已跳过初始账号创建')
-    return
-  }
-  const existing = await auth.userStore.findByUsername(username)
-  if (existing) {
-    if (!(await auth.passwordStore.findByUserId(existing.id))) {
-      await auth.passwordProvider.setPassword(existing.id, password)
-      console.log(`[cardvault] 已为配置的账号「${username}」补设密码`)
-    }
-    return
-  }
-  await auth.passwordProvider.register({
-    username,
-    password,
-    nickname: username.slice(0, 40),
-  })
-  console.log(`[cardvault] 已创建环境变量配置的账号「${username}」`)
-}
-
 /** 初始化 homurajs/auth 运行时的表存储、会话与凭证 Provider（幂等） */
 export async function initAuth(): Promise<AuthRuntime> {
   if (runtime) return runtime
   const database = db()
   const userStore = createDrizzleUserStore(database)
   const linkStore = createDrizzleOidcLinkStore(database)
-  const passwordStore = createDrizzlePasswordStore(database)
-  const passwordProvider = new PasswordProvider({ userStore, passwordStore })
   const identityResolver = createDefaultIdentityResolver(userStore, linkStore, { jit: true })
   const sessions = new SessionManager(
     {
@@ -126,12 +90,9 @@ export async function initAuth(): Promise<AuthRuntime> {
     sessions,
     userStore,
     linkStore,
-    passwordStore,
-    passwordProvider,
     webauthn,
     identityResolver,
   }
-  await bootstrapAccount(runtime)
   return runtime
 }
 
@@ -183,11 +144,9 @@ export async function requireUser(c: Context): Promise<AuthUser> {
   return user
 }
 
-/** 允许删除最后一枚通行密钥的前提：账号还保留密码或外部身份（QQ / 开发登录） */
+/** 允许删除最后一枚通行密钥的前提：账号还保留外部身份（QQ / 开发登录） */
 export async function hasOtherLoginMethod(userId: string): Promise<boolean> {
-  const auth = getAuth()
-  if (await auth.passwordStore.findByUserId(userId)) return true
-  const links = await auth.linkStore.findByUserId(userId)
+  const links = await getAuth().linkStore.findByUserId(userId)
   return links.length > 0
 }
 
