@@ -132,8 +132,8 @@ export function RingStage({
       el.dataset.cardAngle = angleOfCard.toFixed(3)
       const transform = `rotate(${angleOfCard.toFixed(3)}deg) translateY(${-radius}px) scale(${(1 - (1 - presence) * 0.1).toFixed(3)})`
       if (el.style.transform !== transform) el.style.transform = transform
-      // 像手牌一样左侧压右侧：按槽位（而不是按“中间牌最大”）决定叠放
-      const zIndex = String(100 + Math.round(slotPos))
+      // 列表按卡片日期倒序，index 越小越晚；更晚的卡片始终叠在更上层
+      const zIndex = String(100 + count - index)
       if (el.style.zIndex !== zIndex) el.style.zIndex = zIndex
       const opacity = shown ? presence.toFixed(3) : '0'
       if (el.style.opacity !== opacity) el.style.opacity = opacity

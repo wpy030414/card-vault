@@ -67,6 +67,24 @@ test.describe('圆环与端详', () => {
     expect(Math.min(remainder, step - remainder)).toBeLessThan(0.01)
   })
 
+  test('卡片按日期倒序排列且最新卡片叠在最上层', async ({ page }) => {
+    await loginDev(page)
+    await resetCards(page)
+    await addCard(page, '旧卡', { cardDate: '2025-01-01' })
+    await addCard(page, '新卡', { cardDate: '2026-06-01' })
+    await page.reload()
+    await expect(page.locator('.ring-card')).toHaveCount(2)
+
+    const slot0 = page.locator('.ring-slot[data-card-index="0"]')
+    const slot1 = page.locator('.ring-slot[data-card-index="1"]')
+    await expect(slot0.locator('.ring-card')).toHaveAttribute('aria-label', '端详 新卡')
+    await expect(slot1.locator('.ring-card')).toHaveAttribute('aria-label', '端详 旧卡')
+    const z0 = await slot0.evaluate((el) => Number(getComputedStyle(el).zIndex))
+    const z1 = await slot1.evaluate((el) => Number(getComputedStyle(el).zIndex))
+    expect(z0).toBeGreaterThan(z1)
+    await expect(page.locator('.ring-progress-count')).toHaveText('1/2')
+  })
+
   test('手机端轻点端详不会误触翻面，上传面板可用', async ({ browser }) => {
     const context = await browser.newContext({
       baseURL: BASE_URL,

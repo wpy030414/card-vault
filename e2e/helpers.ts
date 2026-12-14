@@ -22,7 +22,7 @@ export async function resetCards(page: Page): Promise<void> {
 export async function addCard(
   page: Page,
   title: string,
-  options: { withBack?: boolean; holo?: boolean; packId?: string } = {},
+  options: { withBack?: boolean; holo?: boolean; packId?: string; cardDate?: string } = {},
 ): Promise<{
   id: string
   packId: string
@@ -31,7 +31,7 @@ export async function addCard(
   front: { url: string; width: number; height: number }
 }> {
   return page.evaluate(
-    async ({ title, withBack, holo, packId }) => {
+    async ({ title, withBack, holo, packId, cardDate }) => {
       const make = (label: string, back: boolean) => {
         const canvas = document.createElement('canvas')
         canvas.width = 600
@@ -87,7 +87,7 @@ export async function addCard(
         body: JSON.stringify({
           ...(packId ? { packId } : {}),
           title,
-          cardDate: '2026-01-01',
+          cardDate,
           holo,
           front: { dataUrl: make(title, false), width: 600, height: 840 },
           back: withBack ? { dataUrl: make(title, true), width: 600, height: 840 } : null,
@@ -102,6 +102,7 @@ export async function addCard(
       withBack: Boolean(options.withBack),
       holo: Boolean(options.holo),
       packId: options.packId ?? '',
+      cardDate: options.cardDate ?? '2026-01-01',
     },
   )
 }
